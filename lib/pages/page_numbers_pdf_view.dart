@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:pdf_craft/widgets/banner_add.dart';
 import 'package:flutter/material.dart';
+import 'package:pdf_craft/l10n/enum_labels.dart';
 import 'package:pdf_craft/theme/app_spacing.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
@@ -159,7 +160,7 @@ class _PageNumberPdfViewState extends State<PageNumberPdfView>
                                   items: PositionInfo.values
                                       .map((p) => DropdownMenuItem(
                                             value: p,
-                                            child: Text(p.name.capitalize()),
+                                            child: Text(p.localizedLabel(context)),
                                           ))
                                       .toList(),
                                   onChanged: (v) {
@@ -178,7 +179,7 @@ class _PageNumberPdfViewState extends State<PageNumberPdfView>
                                   items: PositionInfo.values
                                       .map((p) => DropdownMenuItem(
                                             value: p,
-                                            child: Text(p.name.capitalize()),
+                                            child: Text(p.localizedLabel(context)),
                                           ))
                                       .toList(),
                                   onChanged: (v) {

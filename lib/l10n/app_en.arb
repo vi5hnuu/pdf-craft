@@ -1706,7 +1706,7 @@
   "approxPlacementPage1": "Approximate placement on page 1 — font metrics differ slightly from the output",
   "headerText": "Header Text",
   "footerText": "Footer Text",
-  "qualityHigh": "High quality — minimal compression",
+  "qualityHigh": "High (300 dpi)",
   "qualityBalanced": "Good balance of quality and size",
   "qualityNoticeable": "Noticeable compression — smaller file",
   "qualityAggressive": "Aggressive compression — smallest file",
@@ -2213,5 +2213,19 @@
     }
   },
   "settingsAdPrivacy": "Ad privacy choices",
-  "settingsAdPrivacySub": "Change how ads may use your data"
+  "settingsAdPrivacySub": "Change how ads may use your data",
+  "qualityLow": "Low (72 dpi)",
+  "qualityMedium": "Medium (150 dpi)",
+  "permPrint": "Print",
+  "permModification": "Modify content",
+  "permExtract": "Copy text and images",
+  "permModifyAnnotations": "Add or edit comments",
+  "permFillInForm": "Fill in forms",
+  "permExtractForAccessibility": "Extract for accessibility",
+  "permAssembleDocument": "Insert, rotate or delete pages",
+  "permFaithfulPrint": "High-quality print",
+  "permReadOnly": "Read only",
+  "protectConfirmPassword": "Confirm owner password",
+  "protectPasswordsMismatch": "Passwords don’t match",
+  "protectUserPasswordOptional": "Leave empty to let anyone open the file; the owner password still guards permissions."
 }
