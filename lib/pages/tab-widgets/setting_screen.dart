@@ -7,7 +7,10 @@ import 'package:pdf_craft/routes.dart';
 import 'package:pdf_craft/singletons/ad_consent_service.dart';
 import 'package:pdf_craft/singletons/auth_service.dart';
 import 'package:pdf_craft/theme/theme_manager.dart';
+import 'package:pdf_craft/singletons/file_store.dart';
+import 'package:pdf_craft/singletons/notification_service.dart';
 import 'package:pdf_craft/utils/constants.dart';
+import 'package:pdf_craft/utils/processed_dirs.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
 import 'package:pdf_craft/l10n/locale_manager.dart';
@@ -44,9 +47,11 @@ class _SettingScreenState extends State<SettingScreen> {
   Future<void> _loadProcessedStats() async {
     // Async listing and sizes: opening Settings used to walk the output folder synchronously on
     // the UI thread, which janked the screen transition when the folder was large.
-    final dir = Directory(Constants.processedDirPath);
-    if (!await dir.exists()) return;
-    final files = await dir.list().where((e) => e is File).cast<File>().toList();
+    // Both result folders, matching what the Results screen lists.
+    final files = <File>[];
+    for (final dir in await ProcessedDirs.all()) {
+      files.addAll(await dir.list().where((e) => e is File).cast<File>().toList());
+    }
     int totalBytes = 0;
     for (final f in files) {
       try { totalBytes += await f.length(); } catch (_) {}
@@ -80,18 +85,17 @@ class _SettingScreenState extends State<SettingScreen> {
       destructive: true,
     );
     if (!confirm.confirmed) return;
-    final dir = Directory(Constants.processedDirPath);
-    if (dir.existsSync()) {
-      for (final entity in dir.listSync()) {
-        try { entity.deleteSync(recursive: true); } catch (_) {}
+    for (final dir in await ProcessedDirs.all()) {
+      await for (final entity in dir.list()) {
+        try {
+          await entity.delete(recursive: true);
+        } catch (_) {}
       }
     }
+    FileStore().changed();
     await _loadProcessedStats();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(L10n.of(context).settingsProcessedCleared), backgroundColor: Colors.orange),
-      );
-    }
+    NotificationService.showSnackbar(
+        text: L10n.current.settingsProcessedCleared, kind: SnackKind.success);
   }
 
   @override
@@ -320,7 +324,9 @@ class _SettingScreenState extends State<SettingScreen> {
           const SizedBox(width: 6),
           Text(title,
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.primary, letterSpacing: 0.8)),
+                  // Tracking breaks the joined headline of Devanagari, so Latin only.
+                  color: theme.colorScheme.primary,
+                  letterSpacing: LocaleManager().isHindi ? 0 : 0.8)),
         ]),
       ),
     );
