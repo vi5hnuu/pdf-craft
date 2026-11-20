@@ -30,7 +30,7 @@ void main() {
     final runtime = FormRuntime(FormSchema(fields: [
       field('has_company'),
       field('company_name',
-          condition: VisibilityCondition(parent: FieldRef('has_company'), value: 'yes')),
+          condition: const VisibilityCondition(parent: FieldRef('has_company'), value: 'yes')),
     ]));
 
     test('a dependent field is hidden until its parent matches', () {
@@ -45,7 +45,7 @@ void main() {
     test('a condition naming a field that does not exist leaves the field visible', () {
       // Hiding it would make part of the form permanently unreachable over a typo.
       final r = FormRuntime(FormSchema(fields: [
-        field('orphan', condition: VisibilityCondition(parent: FieldRef('ghost'), value: 'x')),
+        field('orphan', condition: const VisibilityCondition(parent: FieldRef('ghost'), value: 'x')),
       ]));
       expect(r.visibleFields({}).map((f) => f.name), ['orphan']);
     });
@@ -71,7 +71,7 @@ void main() {
         field('a', format: TextFormat.number),
         field('b', format: TextFormat.number),
         field('total',
-            calculation: Calculation(
+            calculation: const Calculation(
                 function: CalculationFunction.sum, fields: [FieldRef('a'), FieldRef('b')])),
       ]));
       expect(runtime.applyCalculations({'a': '2', 'b': '3'})['total'], '5');
@@ -79,7 +79,7 @@ void main() {
 
     test('supports average, product, min and max', () {
       num? run(CalculationFunction fn) =>
-          Calculation(function: fn, fields: [FieldRef('a'), FieldRef('b'), FieldRef('c')])
+          Calculation(function: fn, fields: [const FieldRef('a'), const FieldRef('b'), const FieldRef('c')])
               .evaluate({'a': '2', 'b': '4', 'c': '6'});
 
       expect(run(CalculationFunction.average), 4);
@@ -91,7 +91,7 @@ void main() {
     test('skips non-numeric entries instead of counting them as zero', () {
       // Counting a blank as 0 would make every PRODUCT zero.
       expect(
-        Calculation(function: CalculationFunction.product, fields: [FieldRef('a'), FieldRef('b')])
+        const Calculation(function: CalculationFunction.product, fields: [FieldRef('a'), FieldRef('b')])
             .evaluate({'a': '5', 'b': ''}),
         5,
       );
@@ -101,18 +101,18 @@ void main() {
       final runtime = FormRuntime(FormSchema(fields: [
         field('a', format: TextFormat.number),
         field('subtotal',
-            calculation: Calculation(function: CalculationFunction.sum, fields: [FieldRef('a')])),
+            calculation: const Calculation(function: CalculationFunction.sum, fields: [FieldRef('a')])),
         field('total',
             calculation:
-                Calculation(function: CalculationFunction.sum, fields: [FieldRef('subtotal')])),
+                const Calculation(function: CalculationFunction.sum, fields: [FieldRef('subtotal')])),
       ]));
       expect(runtime.applyCalculations({'a': '7'})['total'], '7');
     });
 
     test('a circular reference terminates rather than hanging', () {
       final runtime = FormRuntime(FormSchema(fields: [
-        field('x', calculation: Calculation(fields: [FieldRef('y')])),
-        field('y', calculation: Calculation(fields: [FieldRef('x')])),
+        field('x', calculation: const Calculation(fields: [FieldRef('y')])),
+        field('y', calculation: const Calculation(fields: [FieldRef('x')])),
       ]));
       expect(() => runtime.applyCalculations({'x': '1', 'y': '2'}), returnsNormally);
     });
@@ -120,7 +120,7 @@ void main() {
     test('whole numbers do not gain a trailing decimal', () {
       final runtime = FormRuntime(FormSchema(fields: [
         field('a'),
-        field('t', calculation: Calculation(fields: [FieldRef('a')])),
+        field('t', calculation: const Calculation(fields: [FieldRef('a')])),
       ]));
       expect(runtime.applyCalculations({'a': '4'})['t'], '4');
     });
@@ -138,7 +138,7 @@ void main() {
         field('has_company'),
         field('company_name',
             required: true,
-            condition: VisibilityCondition(parent: FieldRef('has_company'), value: 'yes')),
+            condition: const VisibilityCondition(parent: FieldRef('has_company'), value: 'yes')),
       ]));
       expect(runtime.validate({'has_company': 'no'}), isEmpty);
       expect(runtime.validate({'has_company': 'yes'}).single.problem, ValidationProblem.required);
