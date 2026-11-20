@@ -72,8 +72,8 @@ class _MergePdfViewState extends State<MergePdfView>
                   itemCount: widget.files.length,
                   header: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: RichText(
-                      text: TextSpan(
+                    child: Text.rich(
+                      TextSpan(
                         text: L10n.of(context).reorderFilesTitle,
                         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                         children: [
