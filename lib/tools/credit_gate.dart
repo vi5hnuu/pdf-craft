@@ -7,6 +7,7 @@ import 'package:pdf_craft/routes/app_router.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
 import 'package:pdf_craft/singletons/credit_service.dart' as credits_service;
 import 'package:pdf_craft/singletons/notification_service.dart';
+import 'package:pdf_craft/singletons/play_offer_service.dart';
 import 'package:pdf_craft/singletons/rewarded_interstitial_ad_manager.dart';
 import 'package:pdf_craft/singletons/credit_service.dart';
 import 'package:pdf_craft/utils/upload_limits.dart';
@@ -70,6 +71,10 @@ class CreditGate {
 
     final balance = CreditService().balance;
     final enough = balance >= cost;
+    // A rewarded interstitial that failed to load earlier would otherwise stay missing from this
+    // dialog for the rest of the session; asking again here is a no-op when one is cached.
+    if (!enough) RewardedInterstitialAdManager().loadAd();
+    final offer = enough ? null : PlayOfferService().campaign;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -82,11 +87,13 @@ class CreditGate {
               children: [
                 const Icon(Icons.toll, size: 20),
                 const SizedBox(width: 8),
-                Text(
-                    approximate
-                        ? L10n.of(ctx).gateUsesFromCredits(cost)
-                        : L10n.of(ctx).gateUsesCredits(cost),
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                Flexible(
+                  child: Text(
+                      approximate
+                          ? L10n.of(ctx).gateUsesFromCredits(cost)
+                          : L10n.of(ctx).gateUsesCredits(cost),
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
               ],
             ),
             if (approximate) ...[
@@ -99,6 +106,21 @@ class CreditGate {
               const SizedBox(height: 8),
               Text(L10n.of(ctx).gateNotEnough,
                   style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+            ],
+            // The moment someone is short of credits is the moment a sale matters most.
+            if (offer != null) ...[
+              const SizedBox(height: 12),
+              Row(children: [
+                Icon(Icons.local_offer_outlined,
+                    size: 18, color: Theme.of(ctx).colorScheme.tertiary),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(L10n.of(ctx).gateOfferLine(offer.maxPercent),
+                      style: TextStyle(
+                          color: Theme.of(ctx).colorScheme.tertiary,
+                          fontWeight: FontWeight.w600)),
+                ),
+              ]),
             ],
           ],
         ),
@@ -148,9 +170,13 @@ class CreditGate {
             FilledButton(
               onPressed: () {
                 Navigator.of(ctx).pop(false);
-                GoRouter.of(context).pushNamed(AppRoutes.creditsRoute.name);
+                // The caller's context is often gone by now (see [proceed] below).
+                final host = rootNavigatorKey.currentContext;
+                if (host != null) GoRouter.of(host).pushNamed(AppRoutes.creditsRoute.name);
               },
-              child: Text(L10n.of(ctx).gateGetCredits),
+              child: Text(offer != null
+                  ? L10n.of(ctx).gateGetCreditsOffer(offer.maxPercent)
+                  : L10n.of(ctx).gateGetCredits),
             )
           else
             FilledButton(

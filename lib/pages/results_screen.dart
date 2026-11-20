@@ -13,6 +13,8 @@ import 'package:pdf_craft/utils/utility.dart';
 import 'package:pdf_craft/widgets/file_actions_sheet.dart';
 import 'package:pdf_craft/widgets/file_tile.dart';
 import 'package:pdf_craft/widgets/skeleton_list.dart';
+import 'package:pdf_craft/widgets/offer_banner.dart';
+import 'package:pdf_craft/widgets/tool_error_state.dart';
 import 'package:pdf_craft/widgets/confirm_dialog.dart';
 import 'package:pdf_craft/singletons/logger_singleton.dart';
 import 'package:pdf_craft/utils/processed_dirs.dart';
@@ -34,6 +36,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
   static const _adAfterRow = 4;
 
   List<File>? _files; // null while loading
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -55,6 +58,16 @@ class _ResultsScreenState extends State<ResultsScreen> {
   }
 
   Future<void> _load() async {
+    try {
+      await _list();
+    } catch (e) {
+      // A revoked storage permission used to leave the skeleton spinning forever.
+      LoggerSingleton().logger.w('Could not list results: $e');
+      if (mounted) setState(() => _loadFailed = true);
+    }
+  }
+
+  Future<void> _list() async {
     // Both result directories, not just the public one. When storage is not writable the save
     // falls back to the app's own directory, and the message shown then tells the user to open
     // the file from here — which was not true while this screen listed only public storage.
@@ -65,7 +78,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
     }
     final files = <File>[];
     for (final dir in dirs) {
-      files.addAll(await dir.list().where((e) => e is File).cast<File>().toList());
+      files.addAll(
+          await dir.list().where((e) => e is File).cast<File>().toList());
     }
     // Stat each file once, asynchronously, then sort newest first by the cached times. The
     // comparator used to call statSync() twice per comparison — O(n log n) blocking file-system
@@ -79,7 +93,12 @@ class _ResultsScreenState extends State<ResultsScreen> {
       }
     }));
     files.sort((a, b) => modified[b.path]!.compareTo(modified[a.path]!));
-    if (mounted) setState(() => _files = files);
+    if (mounted) {
+      setState(() {
+        _files = files;
+        _loadFailed = false;
+      });
+    }
   }
 
   void _open(File file) {
@@ -90,7 +109,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
       );
     } else {
       final ext = Utility.fileExtension(file);
-      OpenFile.open(file.path, type: Constants.extrnalOpenSupportedFiles[ext] ?? '*/*');
+      OpenFile.open(file.path,
+          type: Constants.extrnalOpenSupportedFiles[ext] ?? '*/*');
     }
   }
 
@@ -139,7 +159,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
       } catch (_) {}
     }
     FileStore().changed();
-    NotificationService.showSnackbar(text: L10n.current.resultsCleared, kind: SnackKind.warning);
+    NotificationService.showSnackbar(
+        text: L10n.current.resultsCleared, kind: SnackKind.warning);
   }
 
   @override
@@ -159,38 +180,57 @@ class _ResultsScreenState extends State<ResultsScreen> {
             ),
         ],
       ),
-      body: files == null
-          ? const SkeletonList()
-          : files.isEmpty
-              ? _buildEmpty(theme)
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  // One inline unit after the first handful of rows, so it reads as a row in
-                  // a list the user is already scrolling rather than an interruption. Placed
-                  // only once, and only when the list is long enough for it not to dominate.
-                  child: ListView.builder(
-                    itemCount: files.length + (files.length >= _adAfterRow ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      if (files.length >= _adAfterRow && index == _adAfterRow) {
-                        return const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: BannerAdd(),
-                        );
-                      }
-                      final file = files[
-                          files.length >= _adAfterRow && index > _adAfterRow ? index - 1 : index];
-                      return FileTile(
-                        // Keyed by path so the element follows the file, not the row index.
-                        key: ValueKey(file.path),
-                        file: file,
-                        onPress: () => _open(file),
-                        onLongPress: () => FileActionsSheet.show(context, file, onChanged: _load),
-                        onDelete: () => _delete(file),
-                      );
-                    },
-                  ),
-                ),
+      body: Column(children: [
+        // Someone who just got a result is the likeliest to want the next one.
+        const OfferBanner(
+            compact: true, margin: EdgeInsets.fromLTRB(16, 8, 16, 0)),
+        Expanded(child: _body(theme, files)),
+      ]),
     );
+  }
+
+  Widget _body(ThemeData theme, List<File>? files) {
+    if (_loadFailed && files == null) {
+      return ToolErrorState(onRetry: () {
+        setState(() => _loadFailed = false);
+        _load();
+      });
+    }
+    return files == null
+        ? const SkeletonList()
+        : files.isEmpty
+            ? _buildEmpty(theme)
+            : RefreshIndicator(
+                onRefresh: _load,
+                // One inline unit after the first handful of rows, so it reads as a row in
+                // a list the user is already scrolling rather than an interruption. Placed
+                // only once, and only when the list is long enough for it not to dominate.
+                child: ListView.builder(
+                  itemCount:
+                      files.length + (files.length >= _adAfterRow ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (files.length >= _adAfterRow && index == _adAfterRow) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: BannerAdd(),
+                      );
+                    }
+                    final file = files[
+                        files.length >= _adAfterRow && index > _adAfterRow
+                            ? index - 1
+                            : index];
+                    return FileTile(
+                      // Keyed by path so the element follows the file, not the row index.
+                      key: ValueKey(file.path),
+                      file: file,
+                      onPress: () => _open(file),
+                      onLongPress: () => FileActionsSheet.show(context, file,
+                          onChanged: _load),
+                      onDelete: () => _delete(file),
+                    );
+                  },
+                ),
+              );
   }
 
   Widget _buildEmpty(ThemeData theme) {
@@ -198,17 +238,20 @@ class _ResultsScreenState extends State<ResultsScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.inbox_outlined, size: 64, color: theme.colorScheme.onSurface.withValues(alpha: 0.3)),
+          Icon(Icons.inbox_outlined,
+              size: 64,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.3)),
           const SizedBox(height: 12),
-          Text(L10n.of(context).resultsEmpty, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(L10n.of(context).resultsEmpty,
+              style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 40),
             child: Text(
               L10n.of(context).resultsEmptyBody,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+              style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
             ),
           ),
         ],

@@ -10,6 +10,7 @@ import 'package:pdf_craft/tools/tool_registry.dart';
 import 'package:pdf_craft/utils/debouncer.dart';
 import 'package:pdf_craft/widgets/banner_add.dart';
 import 'package:pdf_craft/widgets/credit_balance_chip.dart';
+import 'package:pdf_craft/widgets/offer_banner.dart';
 import 'package:pdf_craft/singletons/credit_service.dart';
 import 'package:pdf_craft/theme/app_radius.dart';
 
@@ -123,6 +124,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
               ),
             ),
           ),
+          // A running Play Console sale; collapses to nothing when there is none.
+          const SliverToBoxAdapter(child: OfferBanner()),
           // Search box.
           SliverToBoxAdapter(
             child: Padding(

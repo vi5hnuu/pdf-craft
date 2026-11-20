@@ -11,6 +11,7 @@ import 'package:pdf_craft/singletons/credit_service.dart';
 import 'package:pdf_craft/singletons/full_screen_ad_policy.dart';
 import 'package:pdf_craft/singletons/logger_singleton.dart';
 import 'package:pdf_craft/singletons/notification_service.dart';
+import 'package:pdf_craft/singletons/play_offer_service.dart';
 import 'package:pdf_craft/singletons/auth_service.dart';
 
 /// What a redemption attempt amounted to, and therefore what happens to the purchase.
@@ -129,6 +130,7 @@ class PurchaseService extends ChangeNotifier {
         for (final d in resp.productDetails) {
           _products[d.id] = d;
         }
+        unawaited(PlayOfferService().load(productIds, force: true));
         // Recover any purchase left unfinished by a previous session.
         _restoredForUserId = AuthService().user?.id;
         await _iap.restorePurchases();
@@ -163,10 +165,14 @@ class PurchaseService extends ChangeNotifier {
       // notification carries the token but no identity, so a purchase completed while the
       // app was killed would otherwise be unrecoverable.
       // The Play purchase sheet leaves the activity; don't greet the buyer with an app-open ad.
+      // A live Play Console discount is bought by its offer token, so Play charges the offer
+      // price. Without one, Play sells the pack at its base price.
+      final offerToken = PlayOfferService().offerFor(productId)?.offerToken;
       return await FullScreenAdPolicy().runExternal(() => _iap.buyConsumable(
-            purchaseParam: PurchaseParam(
+            purchaseParam: GooglePlayPurchaseParam(
               productDetails: details,
               applicationUserName: AuthService().user?.id,
+              offerToken: offerToken,
             ),
             // The plugin's default is autoConsume: true, which consumes the purchase and
             // *awaits* that before the result ever reaches _onPurchaseUpdates. The token was
@@ -182,6 +188,12 @@ class PurchaseService extends ChangeNotifier {
       NotificationService.showSnackbar(text: L10n.current.purchaseCouldNotStart, kind: SnackKind.error);
       return false;
     }
+  }
+
+  /// Re-reads Play offers; called on resume so a sale that starts mid-session shows up.
+  Future<void> refreshOffers() async {
+    if (!_available) return;
+    await PlayOfferService().load(productIds);
   }
 
   Future<void> _onPurchaseUpdates(List<PurchaseDetails> purchases) async {
@@ -306,13 +318,15 @@ class PurchaseService extends ChangeNotifier {
   ///
   /// [init] already does this at launch, but a user who reinstalls, changes device or simply
   /// does not see credits arrive had no way to ask for it. The purchase stream handles whatever
-  /// comes back, so this only has to trigger the query.
-  Future<void> restore() async {
-    if (!_available) return;
+  /// comes back, so this only has to trigger the query. Returns whether Play was asked.
+  Future<bool> restore() async {
+    if (!_available) return false;
     try {
       await _iap.restorePurchases();
+      return true;
     } catch (e) {
       LoggerSingleton().logger.w('Restore purchases failed: $e');
+      return false;
     }
   }
 

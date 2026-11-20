@@ -172,6 +172,7 @@ class _NestedTabNavigationExampleAppState
         // Re-check on the way back in, so a build that becomes unsupported while the app sits in
         // the background is caught at the next foreground rather than the next cold start.
         _recheckSupportedBuild();
+        PurchaseService().refreshOffers();
         // The policy enforces minimum background time, cooldown, external flows and Pro.
         if (FullScreenAdPolicy().consumeResumeForAppOpen()) {
           AppOpenAdManager().showAdIfAvailable();

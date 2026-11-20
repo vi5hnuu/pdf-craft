@@ -1307,5 +1307,18 @@
   "updateAvailableTitle": "अपडेट उपलब्ध है",
   "updateAvailableBody": "PDF Craft का नया वर्शन तैयार है, नवीनतम सुधारों के साथ।",
   "updateLater": "बाद में",
-  "rateAppTitle": "PDF Craft को रेट करें"
+  "rateAppTitle": "PDF Craft को रेट करें",
+  "offerTitle": "क्रेडिट पर {percent}% तक की छूट",
+  "offerTitleNamed": "{name}: क्रेडिट पर {percent}% तक की छूट",
+  "offerEndsIn": "{time} में समाप्त",
+  "offerLimitedTime": "सीमित समय का ऑफ़र",
+  "offerDaysHours": "{days}दि {hours}घं",
+  "offerHoursMinutes": "{hours}घं {minutes}मि",
+  "offerMinutes": "{minutes}मि",
+  "offerCta": "ऑफ़र देखें",
+  "offerPercentOff": "{percent}% छूट",
+  "offerWasPrice": "पहले {price}",
+  "gateOfferLine": "अभी क्रेडिट पर {percent}% तक की छूट है",
+  "gateGetCreditsOffer": "क्रेडिट पाएँ · {percent}% छूट",
+  "creditBalanceA11y": "{count} क्रेडिट, और पाने के लिए टैप करें"
 }

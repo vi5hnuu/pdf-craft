@@ -2112,5 +2112,104 @@
   "updateAvailableTitle": "Update available",
   "updateAvailableBody": "A newer version of PDF Craft is ready, with the latest fixes.",
   "updateLater": "Later",
-  "rateAppTitle": "Rate PDF Craft"
+  "rateAppTitle": "Rate PDF Craft",
+  "offerTitle": "Up to {percent}% off credits",
+  "@offerTitle": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "offerTitleNamed": "{name}: up to {percent}% off credits",
+  "@offerTitleNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "offerEndsIn": "Ends in {time}",
+  "@offerEndsIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "offerLimitedTime": "Limited-time offer",
+  "offerDaysHours": "{days}d {hours}h",
+  "@offerDaysHours": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "offerHoursMinutes": "{hours}h {minutes}m",
+  "@offerHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "offerMinutes": "{minutes}m",
+  "@offerMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "offerCta": "View offer",
+  "offerPercentOff": "{percent}% off",
+  "@offerPercentOff": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "offerWasPrice": "Was {price}",
+  "@offerWasPrice": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "gateOfferLine": "Credits are up to {percent}% off right now",
+  "@gateOfferLine": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "gateGetCreditsOffer": "Get credits · {percent}% off",
+  "@gateGetCreditsOffer": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "creditBalanceA11y": "{count, plural, =1{1 credit, tap to get more} other{{count} credits, tap to get more}}",
+  "@creditBalanceA11y": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
