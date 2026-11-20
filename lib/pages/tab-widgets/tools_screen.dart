@@ -172,7 +172,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
               SliverToBoxAdapter(
                 child: _CategorySection(category: ToolCategories.all[i]),
               ),
-              if ((i + 1) % 2 == 0)
+              // A single inline unit: the main screen already docks an anchored banner, and
+              // one every two categories stacked several on screen at once.
+              if (i == 1)
                 const SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),

@@ -8,6 +8,7 @@ import 'package:pdf_craft/l10n/l10n.dart';
 import 'package:pdf_craft/l10n/locale_manager.dart';
 import 'package:pdf_craft/utils/responsive.dart';
 import 'package:pdf_craft/widgets/app_logo.dart';
+import 'package:pdf_craft/widgets/banner_add.dart';
 import 'package:pdf_craft/widgets/update_nudge.dart';
 
 class MainScreen extends StatefulWidget {
@@ -77,7 +78,12 @@ class _MainScreenState extends State<MainScreen> {
           ? Row(children: [
               _rail(context),
               const VerticalDivider(width: 1, thickness: 1),
-              Expanded(child: widget.navigationShell),
+              Expanded(
+                child: Column(children: [
+                  Expanded(child: widget.navigationShell),
+                  const BannerAdd(reserveSpace: true),
+                ]),
+              ),
             ])
           : widget.navigationShell,
       appBar: AppBar(
@@ -137,9 +143,13 @@ class _MainScreenState extends State<MainScreen> {
           child: Container(height: 1, color: theme.dividerColor),
         ),
       ),
+      // One anchored banner for every tab, docked above the bar: always on screen (so every
+      // impression is viewable) without sitting inside content the user is reading.
       bottomNavigationBar: _usesRail(context)
           ? null
-          : BottomNavigationBar(
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              const BannerAdd(reserveSpace: true),
+              BottomNavigationBar(
               iconSize: 24,
               showUnselectedLabels: true,
               items: [
@@ -153,6 +163,7 @@ class _MainScreenState extends State<MainScreen> {
               currentIndex: widget.navigationShell.currentIndex,
               onTap: _onTap,
             ),
+            ]),
     ),
     );
   }
