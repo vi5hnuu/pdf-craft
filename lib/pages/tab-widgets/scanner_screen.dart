@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf_craft/theme/app_semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,14 +14,16 @@ import 'package:pdf_craft/l10n/l10n.dart';
 import 'package:pdf_craft/tools/credit_gate.dart';
 import 'package:pdf_craft/tools/tool_registry.dart';
 import 'package:pdf_craft/utils/upload_limits.dart';
+import 'package:pdf_craft/utils/output_filename.dart';
+import 'package:pdf_craft/utils/tool_result_handler.dart';
+import 'package:pdf_craft/utils/tool_view_mixin.dart';
+import 'package:pdf_craft/singletons/logger_singleton.dart';
 import 'package:pdf_craft/singletons/notification_service.dart';
 import 'package:pdf_craft/state/pdf-state/pdf_bloc.dart';
 import 'package:pdf_craft/utils/constants.dart';
 import 'package:pdf_craft/singletons/file_store.dart';
 import 'package:pdf_craft/utils/http_states.dart';
-import 'package:pdf_craft/utils/utility.dart';
 import 'package:pdf_craft/widgets/banner_add.dart';
-import 'package:pdf_craft/widgets/processing_overlay.dart';
 import 'package:pdf_craft/theme/app_radius.dart';
 import 'package:pdf_craft/widgets/broken_image.dart';
 import 'package:pdf_craft/utils/responsive.dart';
@@ -34,7 +35,8 @@ class ScannerScreen extends StatefulWidget {
   State<ScannerScreen> createState() => _ScannerScreenState();
 }
 
-class _ScannerScreenState extends State<ScannerScreen> {
+class _ScannerScreenState extends State<ScannerScreen>
+    with ToolResultHandler, ToolViewMixin {
   DocumentScanner? _documentScanner;
   DocumentScanningResult? _result;
   // Which scan card is busy (0 = Scan to PDF, 1 = JPEG), or null
@@ -51,21 +53,23 @@ class _ScannerScreenState extends State<ScannerScreen> {
           p.httpStates[HttpStates.imageToPdf] != c.httpStates[HttpStates.imageToPdf],
       buildWhen: (p, c) =>
           p.httpStates[HttpStates.imageToPdf] != c.httpStates[HttpStates.imageToPdf],
+      // Through the mixin, which reacts only to a run this screen dispatched. The tab stays
+      // alive in the shell, so a raw listener here also fired for Image to PDF runs started
+      // from the Tools tab: a second snackbar, the result opened externally, and an overlay.
+      // The merged PDF now opens in the in-app preview, like a scanned PDF does.
       listener: (context, state) {
         final s = state.httpStates[HttpStates.imageToPdf];
-        if (s?.done == true) {
-          final savedFile = s?.extras?['savedFile'];
-          NotificationService.showSnackbar(text: L10n.current.scanImagesMerged, kind: SnackKind.success);
-          if (savedFile is File) {
-            OpenFile.open(
-              savedFile.path,
-              type: Constants.extrnalOpenSupportedFiles[Utility.fileExtension(savedFile)] ?? '*/*',
-            );
-          }
-          setState(() => _result = null);
-        } else if (s?.error != null) {
-          NotificationService.showSnackbar(text: s!.error!, kind: SnackKind.error);
-        }
+        handleToolState(s,
+            successMessage: L10n.current.scanImagesMerged,
+            onDone: (saved) {
+              setState(() => _result = null);
+              GoRouter.of(context).pushNamed(
+                AppRoutes.pdfFilePreviewRoute.name,
+                pathParameters: {'pdfFilePath': saved.path},
+                queryParameters: const {'from': 'tool'},
+              );
+            },
+            offerNextTool: false);
       },
       builder: (context, state) {
         return Stack(children: [
@@ -79,7 +83,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
               const BannerAdd(),
             ]),
           ),
-          ProcessingOverlay(httpState: state.httpStates[HttpStates.imageToPdf], label: L10n.of(context).scanCreatingPdf),
+          processingOverlay(state.httpStates[HttpStates.imageToPdf], label: L10n.of(context).scanCreatingPdf),
         ]);
       },
     );
@@ -226,7 +230,6 @@ class _ScannerScreenState extends State<ScannerScreen> {
           onPressed: () => _saveResult(_result!),
           icon: const Icon(Icons.save_alt),
           label: Text(isPdf ? L10n.of(context).scanSavePdf : L10n.of(context).scanMergeToPdf),
-          style: FilledButton.styleFrom(backgroundColor: Colors.green),
         ),
       ),
     ]);
@@ -331,15 +334,16 @@ class _ScannerScreenState extends State<ScannerScreen> {
         _scanningCard = null;
       });
     } catch (_) {
+      if (!mounted) return;
       setState(() => _scanningCard = null);
       NotificationService.showSnackbar(text: L10n.current.scanCancelledOrFailed, kind: SnackKind.error);
     }
   }
 
   Future<void> _saveResult(DocumentScanningResult result) async {
-    final fileName = _outFileNameC.text.trim().isEmpty
-        ? 'scanned-${DateTime.now().millisecondsSinceEpoch}'
-        : _outFileNameC.text.trim();
+    // Sanitised: a typed "/" used to make the save fail outright.
+    final typed = sanitizeOutputName(_outFileNameC.text);
+    final fileName = typed.isEmpty ? 'scanned-${DateTime.now().millisecondsSinceEpoch}' : typed;
 
     if (result.pdf != null) {
       await _savePdf(result.pdf!, fileName);
@@ -350,19 +354,18 @@ class _ScannerScreenState extends State<ScannerScreen> {
       // opening Image to PDF from the Tools tab.
       if (!await UploadLimits.ensureWithinLimits(context, images)) return;
       if (!mounted) return;
-      final bloc = BlocProvider.of<PdfBloc>(context);
       await CreditGate.run(
         context,
         creditToolId: ToolRegistry.byId('image-to-pdf')?.creditToolId,
         toolName: L10n.current.scanMergeToPdf,
         files: images,
         proceed: (_) async {
-          bloc.add(ImageToPdfEvent(
-            imageToPdf: ImageToPdf(
-              outFileName: fileName,
-              files: await Future.wait(images.map((f) => MultipartFile.fromFile(f.path))),
-            ),
-          ));
+          final parts = await readAllForUpload(images);
+          if (parts == null) return;
+          runTool((cancelToken) => ImageToPdfEvent(
+                imageToPdf: ImageToPdf(outFileName: fileName, files: parts),
+                cancelToken: cancelToken,
+              ));
         },
       );
     }
@@ -374,7 +377,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
       final rootDir = Directory(Constants.processedDirPath);
       if (!await rootDir.exists()) await rootDir.create(recursive: true);
       final source = File.fromUri(Uri.file(pdf.uri));
-      final target = await source.copy('${Constants.processedDirPath}/$fileName.pdf');
+      // Never overwrites an earlier scan with the same name.
+      final target = await source.copy(uniquePath(Constants.processedDirPath, '$fileName.pdf'));
       FileStore().changed();
       if (!mounted) return;
       setState(() => _result = null);
@@ -384,12 +388,15 @@ class _ScannerScreenState extends State<ScannerScreen> {
         pathParameters: {'pdfFilePath': target.path},
       );
     } catch (e) {
-      NotificationService.showSnackbar(text: L10n.current.failedToSave('$e'), kind: SnackKind.error);
+      LoggerSingleton().logger.w('Saving scan failed: $e');
+      NotificationService.showSnackbar(
+          text: L10n.current.failedToSave(L10n.current.errSomethingWrong), kind: SnackKind.error);
     }
   }
 
   @override
   void dispose() {
+    // super.dispose (ToolViewMixin) cancels an upload still in flight.
     _documentScanner?.close();
     _outFileNameC.dispose();
     super.dispose();
