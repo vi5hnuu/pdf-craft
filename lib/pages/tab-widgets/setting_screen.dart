@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:pdf_craft/theme/app_spacing.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pdf_craft/routes.dart';
+import 'package:pdf_craft/singletons/ad_consent_service.dart';
 import 'package:pdf_craft/singletons/auth_service.dart';
 import 'package:pdf_craft/theme/theme_manager.dart';
 import 'package:pdf_craft/utils/constants.dart';
@@ -229,24 +230,42 @@ class _SettingScreenState extends State<SettingScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Card(
-                child: Padding(
-                  padding: AppSpacing.screenPadding,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.lock_outline, size: 20, color: theme.colorScheme.primary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          L10n.of(context).settingsPrivacyBody,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                              height: 1.45,
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
+                child: Column(children: [
+                  Padding(
+                    padding: AppSpacing.screenPadding,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.lock_outline, size: 20, color: theme.colorScheme.primary),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            L10n.of(context).settingsPrivacyBody,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                                height: 1.45,
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                  // Required by Google's consent rules wherever the consent form was shown.
+                  ListenableBuilder(
+                    listenable: AdConsentService(),
+                    builder: (context, _) => !AdConsentService().privacyOptionsRequired
+                        ? const SizedBox.shrink()
+                        : Column(children: [
+                            const Divider(height: 1, indent: 56),
+                            ListTile(
+                              leading: const Icon(Icons.privacy_tip_outlined),
+                              title: Text(L10n.of(context).settingsAdPrivacy),
+                              subtitle: Text(L10n.of(context).settingsAdPrivacySub),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => AdConsentService().showPrivacyOptions(),
+                            ),
+                          ]),
+                  ),
+                ]),
               ),
             ),
           ),

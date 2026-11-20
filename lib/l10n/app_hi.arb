@@ -1320,5 +1320,7 @@
   "offerWasPrice": "पहले {price}",
   "gateOfferLine": "अभी क्रेडिट पर {percent}% तक की छूट है",
   "gateGetCreditsOffer": "क्रेडिट पाएँ · {percent}% छूट",
-  "creditBalanceA11y": "{count} क्रेडिट, और पाने के लिए टैप करें"
+  "creditBalanceA11y": "{count} क्रेडिट, और पाने के लिए टैप करें",
+  "settingsAdPrivacy": "विज्ञापन गोपनीयता विकल्प",
+  "settingsAdPrivacySub": "बदलें कि विज्ञापन आपके डेटा का उपयोग कैसे करें"
 }

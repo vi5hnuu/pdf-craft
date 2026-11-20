@@ -72,6 +72,8 @@ class _CreditsScreenState extends State<CreditsScreen> {
     // Ensure IAP is initialized (no-op if already) and refresh balance + costs.
     PurchaseService().init();
     CreditService().load();
+    // Retries a rewarded ad that failed to load earlier, so the tile is not dead all session.
+    RewardedAdManager().ensureLoaded();
   }
 
   @override

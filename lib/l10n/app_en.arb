@@ -2211,5 +2211,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "settingsAdPrivacy": "Ad privacy choices",
+  "settingsAdPrivacySub": "Change how ads may use your data"
 }

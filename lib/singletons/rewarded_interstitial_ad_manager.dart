@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:pdf_craft/singletons/auth_service.dart';
 import 'package:pdf_craft/singletons/logger_singleton.dart';
+import 'package:pdf_craft/singletons/ads_bootstrap.dart';
+import 'package:pdf_craft/utils/ad_retry.dart';
 import 'package:pdf_craft/utils/ad_units.dart';
 
 /// Manages a single cached Rewarded Interstitial ad, offered when a user runs out
@@ -21,6 +23,7 @@ class RewardedInterstitialAdManager extends ChangeNotifier {
 
   RewardedInterstitialAd? _cachedAd;
   bool _isLoading = false;
+  late final AdRetry _retry = AdRetry(loadAd);
 
   static final RewardedInterstitialAdManager _instance = RewardedInterstitialAdManager._();
   RewardedInterstitialAdManager._();
@@ -32,9 +35,15 @@ class RewardedInterstitialAdManager extends ChangeNotifier {
 
   bool get isReady => _cachedAd != null;
 
+  /// Loads now even if earlier retries gave up; for screens that are about to offer the ad.
+  void ensureLoaded() {
+    _retry.reset();
+    loadAd();
+  }
+
   /// Loads and caches one ad. No-ops while loading or already cached.
   void loadAd() {
-    if (_isLoading || _cachedAd != null) return;
+    if (!AdsBootstrap.ready || _isLoading || _cachedAd != null) return;
     final adUnitId = _adUnitId;
     if (adUnitId == null) {
       LoggerSingleton().logger.w(
@@ -49,6 +58,7 @@ class RewardedInterstitialAdManager extends ChangeNotifier {
       ]),
       rewardedInterstitialAdLoadCallback: RewardedInterstitialAdLoadCallback(
         onAdLoaded: (ad) {
+          _retry.reset();
           _cachedAd = ad;
           notifyListeners();
           _isLoading = false;
@@ -56,6 +66,7 @@ class RewardedInterstitialAdManager extends ChangeNotifier {
         onAdFailedToLoad: (error) {
           _isLoading = false;
           LoggerSingleton().logger.e('Rewarded interstitial failed to load: $error');
+          _retry.scheduleRetry();
         },
       ),
     );

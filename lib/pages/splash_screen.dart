@@ -2,13 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
 import 'package:pdf_craft/routes.dart';
-import 'package:pdf_craft/singletons/app_open_ad_manager.dart';
-import 'package:pdf_craft/singletons/logger_singleton.dart';
-import 'package:pdf_craft/singletons/rewarded_ad_manager.dart';
-import 'package:pdf_craft/singletons/rewarded_interstitial_ad_manager.dart';
+import 'package:pdf_craft/singletons/ads_bootstrap.dart';
 import 'package:pdf_craft/singletons/app_config_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf_craft/theme/app_radius.dart';
@@ -28,23 +24,10 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   void initState() {
-    // Navigate as soon as ad init completes — no fixed minimum delay (the
-    // splash previously always waited the full timer). MobileAds init is the
-    // only gate.
-    // Ads initialise in the background and no longer gate navigation. The splash used to wait
-    // for MobileAds.initialize() (or a 3s fallback), so a slow ad SDK — common on poor networks —
-    // held every launch here. The preloads are singletons and don't need this screen mounted.
-    MobileAds.instance.initialize().then((value) {
-      // Preload an App Open ad now that MobileAds is initialized, so the first
-      // background->foreground (warm resume) has an ad ready to show.
-      AppOpenAdManager().loadAd();
-      // Preload a rewarded ad for the first heavy-tool gate.
-      RewardedAdManager().loadAd();
-      // And one rewarded interstitial, so the out-of-credits dialog can offer it
-      // instead of dead-ending at "buy credits".
-      RewardedInterstitialAdManager().loadAd();
-      LoggerSingleton().logger.i('Ads ${value.adapterStatuses.keys.join(',')} : ${value.adapterStatuses.values.join(',')}');
-    });
+    // Consent and ad start-up run alongside navigation, never gating it: a slow ad SDK on a
+    // poor network must not hold every launch here. The UMP form, when required, appears over
+    // whatever screen is showing.
+    AdsBootstrap.start();
     // Show the brand briefly so the splash doesn't just flash, then continue.
     timer = Timer(const Duration(milliseconds: 500), () {
       if (!mounted) return;
@@ -116,8 +99,7 @@ class _SplashScreenState extends State<SplashScreen> {
     );
   }
 
-  /// Navigates to the next screen exactly once, whichever trigger (ad init or
-  /// the safety timer) fires first.
+  /// Navigates to the next screen exactly once.
   void _goOnce() {
     if (_navigated) return;
     _navigated = true;
@@ -145,7 +127,7 @@ class _SplashScreenState extends State<SplashScreen> {
       // up has just been discarded. Draining here — after home is established, so Back works —
       // is what makes a cold-start share arrive at all.
       PendingIncomingFiles.ready = true;
-      PendingIncomingFiles.drain(context);
+      PendingIncomingFiles.drain();
     } else {
       // A brand-new user who shared a file before ever opening the app: onboard first and let
       // the onboarding screen hand the file over when it reaches home.

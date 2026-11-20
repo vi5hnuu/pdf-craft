@@ -73,7 +73,7 @@ class CreditGate {
     final enough = balance >= cost;
     // A rewarded interstitial that failed to load earlier would otherwise stay missing from this
     // dialog for the rest of the session; asking again here is a no-op when one is cached.
-    if (!enough) RewardedInterstitialAdManager().loadAd();
+    if (!enough) RewardedInterstitialAdManager().ensureLoaded();
     final offer = enough ? null : PlayOfferService().campaign;
     final confirmed = await showDialog<bool>(
       context: context,
