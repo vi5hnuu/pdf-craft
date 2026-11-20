@@ -19,9 +19,9 @@ void main() {
     test('allowed by default, then blocked during the cooldown', () {
       expect(policy.canShowInterstitial(), isTrue);
       policy.recordShown();
-      now = now.add(const Duration(minutes: 2));
+      now = now.add(const Duration(seconds: 90));
       expect(policy.canShowInterstitial(), isFalse);
-      now = now.add(const Duration(minutes: 2));
+      now = now.add(const Duration(seconds: 30));
       expect(policy.canShowInterstitial(), isTrue);
     });
 

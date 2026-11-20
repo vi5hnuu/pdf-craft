@@ -29,7 +29,10 @@ class FullScreenAdPolicy {
         _isPro = isPro;
 
   /// Minimum gap between any two full-screen ads.
-  static const Duration cooldown = Duration(minutes: 3);
+  ///
+  /// Two minutes, down from three: with paid runs already excluded, three left most sessions
+  /// with a single full-screen ad at most.
+  static const Duration cooldown = Duration(minutes: 2);
 
   /// A credit charge this recent means the run that just finished was paid for.
   static const Duration paidRunWindow = Duration(minutes: 2);
