@@ -58,7 +58,16 @@ class PdfToJpgEvent extends PdfEvent{
 
 class ImageToPdfEvent extends PdfEvent{
   final ImageToPdf imageToPdf;
-  const ImageToPdfEvent({required this.imageToPdf, super.cancelToken});
+
+  /// The Scanner tab merges scans through this endpoint too; its own key keeps it from
+  /// consuming (or resetting) an Image to PDF run, as [ReorderPdfEvent.stateKey] does.
+  final String stateKey;
+
+  const ImageToPdfEvent({
+    required this.imageToPdf,
+    this.stateKey = HttpStates.imageToPdf,
+    super.cancelToken,
+  });
 }
 
 class PageNumbersEvent extends PdfEvent{

@@ -115,7 +115,7 @@ class PdfBloc extends Bloc<PdfEvent, PdfState> {
     ));
 
     on<ImageToPdfEvent>((e, emit) => _handle(
-      emit: emit, key: HttpStates.imageToPdf,
+      emit: emit, key: e.stateKey,
       call: (p) => _pdfService.imageToPdf(imageToPdf: e.imageToPdf, cancelToken: e.cancelToken, onSendProgress: p),
       error: L10n.current.errToolFailed,
     ));

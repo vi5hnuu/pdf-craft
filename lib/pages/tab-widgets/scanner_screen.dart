@@ -50,15 +50,15 @@ class _ScannerScreenState extends State<ScannerScreen>
     final theme = Theme.of(context);
     return BlocConsumer<PdfBloc, PdfState>(
       listenWhen: (p, c) =>
-          p.httpStates[HttpStates.imageToPdf] != c.httpStates[HttpStates.imageToPdf],
+          p.httpStates[HttpStates.scanToPdf] != c.httpStates[HttpStates.scanToPdf],
       buildWhen: (p, c) =>
-          p.httpStates[HttpStates.imageToPdf] != c.httpStates[HttpStates.imageToPdf],
+          p.httpStates[HttpStates.scanToPdf] != c.httpStates[HttpStates.scanToPdf],
       // Through the mixin, which reacts only to a run this screen dispatched. The tab stays
       // alive in the shell, so a raw listener here also fired for Image to PDF runs started
       // from the Tools tab: a second snackbar, the result opened externally, and an overlay.
       // The merged PDF now opens in the in-app preview, like a scanned PDF does.
       listener: (context, state) {
-        final s = state.httpStates[HttpStates.imageToPdf];
+        final s = state.httpStates[HttpStates.scanToPdf];
         handleToolState(s,
             successMessage: L10n.current.scanImagesMerged,
             onDone: (saved) {
@@ -83,7 +83,7 @@ class _ScannerScreenState extends State<ScannerScreen>
               const BannerAdd(),
             ]),
           ),
-          processingOverlay(state.httpStates[HttpStates.imageToPdf], label: L10n.of(context).scanCreatingPdf),
+          processingOverlay(state.httpStates[HttpStates.scanToPdf], label: L10n.of(context).scanCreatingPdf),
         ]);
       },
     );
@@ -364,6 +364,7 @@ class _ScannerScreenState extends State<ScannerScreen>
           if (parts == null) return;
           runTool((cancelToken) => ImageToPdfEvent(
                 imageToPdf: ImageToPdf(outFileName: fileName, files: parts),
+                stateKey: HttpStates.scanToPdf,
                 cancelToken: cancelToken,
               ));
         },

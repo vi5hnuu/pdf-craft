@@ -11,6 +11,7 @@ class HttpStates{
   static const String splitPdf="SPLIT_PDF";
   static const String pdfToJpg="PDF_TO_JPG";
   static const String imageToPdf="IMAGE_TO_PDF";
+  static const String scanToPdf="SCAN_TO_PDF_VIEW";
   static const String pageNumbers="PAGE_NUMBERS";
   static const String rotatePdf="ROTATE_PDF";
   static const String unprotectPdf="UNLOCK_PDF";
