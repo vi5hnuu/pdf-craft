@@ -198,7 +198,9 @@ class _AuthScreenState extends State<AuthScreen> {
                           icon: Icon(_obscure
                               ? Icons.visibility_outlined
                               : Icons.visibility_off_outlined),
-                          tooltip: L10n.of(context).authPassword,
+                          tooltip: _obscure
+                              ? L10n.of(context).showPassword
+                              : L10n.of(context).hidePassword,
                           onPressed: () => setState(() => _obscure = !_obscure),
                         ),
                       ),
@@ -348,7 +350,9 @@ class _AuthScreenState extends State<AuthScreen> {
           if (go != true) return;
         }
         await AuthService().login(_email.text.trim(), _password.text);
-        await CreditService().load(); // switched account → reload its balance
+        // Not awaited: the sign-in has succeeded, and a slow or failed balance fetch used to
+        // report "something went wrong" to a user who was in fact signed in.
+        CreditService().load();
         _done(L10n.current.authSignedIn);
       }
     } on AuthException catch (e) {
@@ -393,6 +397,9 @@ class _AuthScreenState extends State<AuthScreen> {
                 NotificationService.showSnackbar(text: msg, kind: SnackKind.success);
               } on AuthException catch (e) {
                 NotificationService.showSnackbar(text: e.message, kind: SnackKind.error);
+              } catch (_) {
+                NotificationService.showSnackbar(
+                    text: L10n.current.authSomethingWrong, kind: SnackKind.error);
               }
             },
           ),
@@ -478,17 +485,26 @@ class _AuthScreenState extends State<AuthScreen> {
       children: [
         // Split into pieces so each language can order the sentence naturally around the links.
         Text(L10n.of(context).authLegalPrefix, style: base),
-        GestureDetector(
-            onTap: () => _openUrl(Constants.termsUrl),
-            child: Text(L10n.of(context).authLegalTerms, style: link)),
+        _legalLink(L10n.of(context).authLegalTerms, Constants.termsUrl, link),
         Text(L10n.of(context).authLegalAnd, style: base),
-        GestureDetector(
-            onTap: () => _openUrl(Constants.privacyUrl),
-            child: Text(L10n.of(context).authLegalPrivacy, style: link)),
+        _legalLink(L10n.of(context).authLegalPrivacy, Constants.privacyUrl, link),
         Text(L10n.of(context).authLegalSuffix, style: base),
       ],
     );
   }
+
+  /// A link with a real tap target and link semantics; a bare GestureDetector on small text
+  /// was hard to hit and announced nothing to TalkBack.
+  Widget _legalLink(String label, String url, TextStyle? style) => Semantics(
+        link: true,
+        child: InkWell(
+          onTap: () => _openUrl(url),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+            child: Text(label, style: style),
+          ),
+        ),
+      );
 
   Future<void> _openUrl(String url) async {
     final uri = Uri.tryParse(url);
