@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pdf_craft/routes/app_router.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
 import 'package:pdf_craft/models/http_state.dart';
 import 'package:pdf_craft/routes.dart';
@@ -162,8 +163,11 @@ mixin ToolViewMixin<T extends StatefulWidget> on State<T>, ToolResultHandler<T> 
         action: isCredit
             ? SnackBarAction(
                 label: L10n.current.gateGetCredits,
-                onPressed: () =>
-                    GoRouter.of(context).pushNamed(AppRoutes.creditsRoute.name),
+                // The snackbar outlives this screen; route from the root, not a dead context.
+                onPressed: () {
+                  final host = rootNavigatorKey.currentContext;
+                  if (host != null) GoRouter.of(host).pushNamed(AppRoutes.creditsRoute.name);
+                },
               )
             : null,
       );
