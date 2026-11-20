@@ -31,6 +31,11 @@ import 'package:pdf_craft/widgets/processing_overlay.dart';
 mixin ToolViewMixin<T extends StatefulWidget> on State<T>, ToolResultHandler<T> {
   CancelToken? _cancelToken;
 
+  /// True while files are being read for a run that has not been dispatched yet. Run buttons
+  /// stay enabled during that read, so a second tap started a second run and the first lost
+  /// its cancel token; taps during the read are now ignored.
+  bool _readingUpload = false;
+
   PdfBloc get pdfBloc => BlocProvider.of<PdfBloc>(context);
 
   /// Clears leftover [HttpState]s for [keys] after the first frame so a freshly
@@ -66,6 +71,16 @@ mixin ToolViewMixin<T extends StatefulWidget> on State<T>, ToolResultHandler<T> 
   /// Returning null rather than throwing lets the caller simply `return` and leave the screen
   /// as it was.
   Future<MultipartFile?> readForUpload(File source) async {
+    if (_readingUpload) return null;
+    _readingUpload = true;
+    try {
+      return await _readOne(source);
+    } finally {
+      _readingUpload = false;
+    }
+  }
+
+  Future<MultipartFile?> _readOne(File source) async {
     try {
       if (!await source.exists()) {
         throw PathNotFoundException(source.path, const OSError('No such file'));
@@ -85,13 +100,19 @@ mixin ToolViewMixin<T extends StatefulWidget> on State<T>, ToolResultHandler<T> 
   /// All-or-nothing on purpose: silently dropping one file of a merge would produce a result
   /// the user did not ask for and could not tell was incomplete.
   Future<List<MultipartFile>?> readAllForUpload(Iterable<File> sources) async {
-    final parts = <MultipartFile>[];
-    for (final source in sources) {
-      final part = await readForUpload(source);
-      if (part == null) return null;
-      parts.add(part);
+    if (_readingUpload) return null;
+    _readingUpload = true;
+    try {
+      final parts = <MultipartFile>[];
+      for (final source in sources) {
+        final part = await _readOne(source);
+        if (part == null) return null;
+        parts.add(part);
+      }
+      return parts;
+    } finally {
+      _readingUpload = false;
     }
-    return parts;
   }
 
   /// Cancels the current request, if any.
