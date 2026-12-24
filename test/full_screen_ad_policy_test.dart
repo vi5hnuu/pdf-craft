@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_craft/singletons/full_screen_ad_policy.dart';
 
 /// Full-screen ads interrupt the user, so the rules deciding when they may appear must hold:
-/// a cooldown between ads, never right after a paid run, never for Pro, and app-open ads only
+/// a cooldown between ads, never for Pro, and app-open ads only
 /// after a genuine trip to the background.
 void main() {
   late DateTime now;
@@ -22,14 +22,6 @@ void main() {
       now = now.add(const Duration(seconds: 90));
       expect(policy.canShowInterstitial(), isFalse);
       now = now.add(const Duration(seconds: 30));
-      expect(policy.canShowInterstitial(), isTrue);
-    });
-
-    test('skipped right after a paid run', () {
-      policy.recordCharge();
-      now = now.add(const Duration(seconds: 5));
-      expect(policy.canShowInterstitial(), isFalse);
-      now = now.add(const Duration(minutes: 3));
       expect(policy.canShowInterstitial(), isTrue);
     });
 

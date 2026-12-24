@@ -7,7 +7,6 @@ import 'package:pdf_craft/l10n/locale_manager.dart';
 import 'package:pdf_craft/models/http_state.dart';
 import 'package:pdf_craft/singletons/auth_service.dart';
 import 'package:pdf_craft/singletons/credit_service.dart';
-import 'package:pdf_craft/singletons/full_screen_ad_policy.dart';
 import 'package:pdf_craft/singletons/logger_singleton.dart';
 import 'package:pdf_craft/utils/network_utils.dart';
 
@@ -74,8 +73,6 @@ class DioSingleton {
           final value = int.tryParse(remaining);
           if (value != null) {
             CreditService().setBalance(value);
-            // The run that produced this response was paid for — no interstitial after it.
-            FullScreenAdPolicy().recordCharge();
             // The user has just been charged. "Please rate us" immediately after reads as
             // "pay us, now praise us", so the rating prompt stands down for a while.
             RateAppService().noteMonetisation();
