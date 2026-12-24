@@ -44,16 +44,35 @@ abstract final class ExistingFormImport {
   static List<String> _strings(Object? raw) =>
       raw is List ? raw.map((e) => e.toString()).toList() : <String>[];
 
+  /// [raw] as a name the editor accepts, distinct from everything in [taken], which it joins.
+  ///
+  /// The backend reports fully-qualified names, and an Acrobat or LiveCycle form nests every
+  /// field ("topmostSubform[0].Page1[0].f1[0]"). A dot is not allowed in a partial name, so
+  /// left as is every imported field failed the name check and Create was blocked.
+  static String uniqueName(String raw, Set<String> taken) {
+    final base = raw.trim().isEmpty ? 'field' : raw.trim().replaceAll('.', '_');
+    var name = base;
+    for (var n = 2; taken.contains(name); n++) {
+      name = '${base}_$n';
+    }
+    taken.add(name);
+    return name;
+  }
+
   /// Editor fields by 1-based page. Signature fields and buttons come across too; only their
   /// position and flags, since their faces cannot be edited here.
   static Map<int, List<EditorField>> fromJson(List<Map<String, dynamic>> fields) {
     final byPage = <int, List<EditorField>>{};
+    // Keyed by the backend's own name, which is what its rules refer to.
     final idByName = <String, String>{};
+    final pdfNameByName = <String, String>{};
+    final taken = <String>{};
     final rules = <(EditorField, Map<String, dynamic>)>[];
 
-    void add(int page, EditorField f, Map<String, dynamic> json) {
+    void add(int page, EditorField f, Map<String, dynamic> json, String pdfName) {
       byPage.putIfAbsent(page, () => []).add(f);
       idByName.putIfAbsent(json['name'].toString(), () => f.id);
+      pdfNameByName.putIfAbsent(json['name'].toString(), () => pdfName);
       rules.add((f, json));
     }
 
@@ -62,11 +81,16 @@ abstract final class ExistingFormImport {
           ..required = json['required'] == true
           ..readOnly = json['read_only'] == true
           ..tooltip = json['tooltip']?.toString() ?? ''
-          ..value = json['value']?.toString() ?? '';
+          ..value = json['value']?.toString() ?? ''
+          ..behaviour = engine.FieldBehaviour(
+            password: json['password'] == true,
+            editable: json['editable'] == true,
+          );
 
     for (final json in fields) {
-      final name = json['name']?.toString() ?? '';
-      if (name.isEmpty) continue;
+      final original = json['name']?.toString() ?? '';
+      if (original.isEmpty) continue;
+      final name = uniqueName(original, taken);
       final type = _type(json['type']?.toString());
       if (type == FieldType.radio) {
         final widgets = (json['widgets'] as List?)?.whereType<Map>() ?? const <Map>[];
@@ -81,7 +105,7 @@ abstract final class ExistingFormImport {
             ..exportValue = onValue
             ..checked = json['value']?.toString() == onValue
             ..value = '';
-          add(((w['page'] as num?)?.toInt() ?? 0) + 1, f, json);
+          add(((w['page'] as num?)?.toInt() ?? 0) + 1, f, json, name);
         }
         continue;
       }
@@ -110,7 +134,7 @@ abstract final class ExistingFormImport {
         final mask = json['date_format']?.toString();
         if (mask != null && mask.isNotEmpty) f.dateFormat = mask;
       }
-      add(((json['page'] as num?)?.toInt() ?? 0) + 1, f, json);
+      add(((json['page'] as num?)?.toInt() ?? 0) + 1, f, json, name);
     }
 
     // Rules name fields; the editor links them by id.
@@ -122,16 +146,18 @@ abstract final class ExistingFormImport {
             orElse: () => engine.CalculationFunction.sum);
         f.calcRefs = [
           for (final n in calc['fields'] as List)
-            engine.FieldRef(idByName[n.toString()] ?? n.toString(), n.toString()),
+            engine.FieldRef(idByName[n.toString()] ?? n.toString(),
+                pdfNameByName[n.toString()] ?? n.toString()),
         ];
-        f.calcFields = (calc['fields'] as List).join(', ');
+        f.calcFields = f.calcRefs.map((r) => r.name).join(', ');
       }
       final cond = json['condition'];
       if (cond is Map && cond['parent'] != null) {
         final parent = cond['parent'].toString();
+        final parentName = pdfNameByName[parent] ?? parent;
         f
-          ..conditionRef = engine.FieldRef(idByName[parent] ?? parent, parent)
-          ..conditionField = parent
+          ..conditionRef = engine.FieldRef(idByName[parent] ?? parent, parentName)
+          ..conditionField = parentName
           ..conditionOperator = engine.ConditionOperator.fromWire(cond['operator']?.toString())
           ..conditionValue = cond['value']?.toString() ?? '';
       }
