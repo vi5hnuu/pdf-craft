@@ -155,50 +155,9 @@ class _FormEditorViewState extends State<FormEditorView>
           orElse: () => FieldType.text,
         );
         if (type.wire != f.typeId) continue;
-        _pageFields.putIfAbsent(f.page, () => []).add(
-              EditorField(type: type, rect: Rect.fromLTWH(f.rect.left, f.rect.top, f.rect.width, f.rect.height), name: f.name)
-                ..value = f.value
-                ..options = List<String>.from(f.options)
-                ..group = f.group
-                ..exportValue = f.exportValue
-                ..fontSize = f.fontSize
-                ..required = f.required
-                ..checked = f.checked
-                ..label = f.label
-                ..labelSize = f.labelSize
-                ..decimalPlaces = f.decimalPlaces
-                ..groupDigits = f.groupDigits
-                ..labelPosition = f.labelPosition
-                ..tooltip = f.tooltip
-                ..readOnly = f.readOnly
-                ..maxLength = f.maxLength ?? 0
-                ..comb = f.comb
-                ..alignment = f.alignment
-                ..multiSelect = f.multiSelect
-                ..validationPattern = f.validation.pattern ?? ''
-                ..minValue = f.validation.min?.toString() ?? ''
-                ..maxValue = f.validation.max?.toString() ?? ''
-                ..minLength = f.validation.minLength?.toString() ?? ''
-                ..dateFormat = f.dateFormat.isEmpty ? 'dd/mm/yyyy' : f.dateFormat
-                ..conditionRef = f.condition?.parent
-                ..conditionField = f.condition == null
-                    ? ''
-                    : _nameForId(schema, f.condition!.parent)
-                ..conditionOperator = f.condition?.operator ?? engine.ConditionOperator.equals
-                ..conditionValue = f.condition?.value ?? ''
-                ..calcFunction = f.calculation?.function ?? engine.CalculationFunction.sum
-                ..calcRefs = List<engine.FieldRef>.from(
-                    f.calculation?.fields ?? const <engine.FieldRef>[])
-                ..calcFields = (f.calculation?.fields ?? const <engine.FieldRef>[])
-                    .map((r) => _nameForId(schema, r))
-                    .join(', ')
-                ..appearance = f.appearance
-                ..behaviour = f.behaviour
-                ..optionValues = List<String>.from(f.optionValues)
-                ..buttonAction = f.buttonAction.isEmpty ? 'reset' : f.buttonAction
-                ..buttonTarget = f.buttonTarget
-                ..caption = f.caption,
-            );
+        _pageFields
+            .putIfAbsent(f.page, () => [])
+            .add(EditorField.fromModel(f, type, (r) => _nameForId(schema, r)));
       }
       // Restart auto-naming past anything the draft already used, so the next placed field
       // cannot collide with a restored one and trip the duplicate-name check on Create.
@@ -398,8 +357,7 @@ class _FormEditorViewState extends State<FormEditorView>
   /// Copies the selected field, offset slightly so the copy is visibly separate.
   void _duplicate(EditorField source) {
     _pushUndo();
-    final copy = EditorField(
-      type: source.type,
+    final copy = source.copyAs(
       rect: Rect.fromLTWH(
         (source.rect.left + 0.02).clamp(0.0, 1 - source.rect.width),
         (source.rect.top + 0.02).clamp(0.0, 1 - source.rect.height),
@@ -407,40 +365,7 @@ class _FormEditorViewState extends State<FormEditorView>
         source.rect.height,
       ),
       name: '${source.type.wire}_${_autoName++}',
-    )
-      ..value = source.value
-      ..options = List<String>.from(source.options)
-      ..group = source.group
-      ..fontSize = source.fontSize
-      ..required = source.required
-      ..checked = source.checked
-      ..label = source.label
-      ..labelSize = source.labelSize
-      ..labelPosition = source.labelPosition
-      ..decimalPlaces = source.decimalPlaces
-      ..groupDigits = source.groupDigits
-      ..tooltip = source.tooltip
-      ..readOnly = source.readOnly
-      ..maxLength = source.maxLength
-      ..comb = source.comb
-      ..alignment = source.alignment
-      ..multiSelect = source.multiSelect
-      ..validationPattern = source.validationPattern
-      ..minValue = source.minValue
-      ..maxValue = source.maxValue
-      ..minLength = source.minLength
-      ..dateFormat = source.dateFormat
-      ..exportValue = source.exportValue
-      ..conditionField = source.conditionField
-      ..conditionOperator = source.conditionOperator
-      ..conditionValue = source.conditionValue
-      // The refs, not just the display strings. `_toSchema` serialises conditionRef/calcRefs;
-      // copying only the typed names left the duplicate with a rule that pointed at nothing, so
-      // its visibility condition and calculation quietly stopped working.
-      ..conditionRef = source.conditionRef
-      ..calcFunction = source.calcFunction
-      ..calcRefs = List<engine.FieldRef>.from(source.calcRefs)
-      ..calcFields = source.calcFields;
+    );
     setState(() {
       _fields.add(copy);
       _selectedId = copy.id;
@@ -1642,62 +1567,7 @@ class _FormEditorViewState extends State<FormEditorView>
     final fields = <engine.FormFieldModel>[];
     _pageFields.forEach((page, pageFields) {
       for (final f in pageFields) {
-        fields.add(engine.FormFieldModel(
-          id: f.id,
-          typeId: f.type.wire,
-          page: page,
-          rect: engine.FractionalRect(f.rect.left, f.rect.top, f.rect.width, f.rect.height),
-          name: f.name,
-          value: f.value,
-          options: List<String>.from(f.options),
-          group: f.group,
-          exportValue: f.exportValue,
-          fontSize: f.fontSize,
-          required: f.required,
-          checked: f.checked,
-          label: f.label,
-          labelSize: f.labelSize,
-          decimalPlaces: f.decimalPlaces,
-          groupDigits: f.groupDigits,
-          labelPosition: f.labelPosition,
-          tooltip: f.tooltip,
-          readOnly: f.readOnly,
-          maxLength: f.maxLength > 0 ? f.maxLength : null,
-          comb: f.comb,
-          alignment: f.alignment,
-          multiSelect: f.multiSelect,
-          format: formFieldTypes.lookup(f.type.wire)?.defaultFormat ??
-              engine.TextFormat.none,
-          dateFormat: f.type == FieldType.date ? f.dateFormat : '',
-          validation: engine.FieldValidation(
-            pattern: f.validationPattern.isEmpty ? null : f.validationPattern,
-            // Bounds the runtime has always enforced; until now nothing in the UI could set them.
-            min: num.tryParse(f.minValue.trim()),
-            max: num.tryParse(f.maxValue.trim()),
-            minLength: int.tryParse(f.minLength.trim()),
-          ),
-          // The inspector takes field *names* because that is what the author sees on the
-          // canvas, but rules are stored by id so a later rename cannot silently rewire them.
-          // An unresolved name is kept verbatim and surfaces as a dangling reference rather
-          // than being dropped.
-          // References were resolved to ids when they were typed; a rename since then
-          // changes the display name only, never the link.
-          condition: f.conditionRef == null
-              ? null
-              : engine.VisibilityCondition(
-                  parent: f.conditionRef!,
-                  operator: f.conditionOperator,
-                  value: f.conditionValue),
-          calculation: f.calcRefs.isEmpty
-              ? null
-              : engine.Calculation(function: f.calcFunction, fields: f.calcRefs),
-          appearance: f.appearance,
-          behaviour: f.behaviour,
-          optionValues: List<String>.from(f.optionValues),
-          buttonAction: f.type == FieldType.pushbutton ? f.buttonAction : '',
-          buttonTarget: f.type == FieldType.pushbutton ? f.buttonTarget : '',
-          caption: f.type == FieldType.pushbutton ? f.caption : '',
-        ));
+        fields.add(f.toModel(page));
       }
     });
     return engine.FormSchema(
