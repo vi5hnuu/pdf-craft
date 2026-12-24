@@ -127,215 +127,222 @@ class PdfService {
   static String get _cropPdf => "${Constants.baseUrl}/pdf-studio/crop-pdf";
 
   PdfService._();
+
+  /// The server works on the file before it answers, and a large conversion or compression takes
+  /// minutes. The global receive timeout suits small calls; a tool run that outlived it failed on
+  /// screen after the server had finished and charged for it.
+  static const _toolWait = Duration(minutes: 15);
+  static Options get _fileResult => Options(responseType: ResponseType.bytes, receiveTimeout: _toolWait);
+  static Options get _report => Options(receiveTimeout: _toolWait);
   factory PdfService() {
     return _instance;
   }
 
   Future<Response<Uint8List>> mergePdf({required MergePdf mergePdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_mergePdf,data:FormData.fromMap(mergePdf.toJson()),options: Options(responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_mergePdf,data:FormData.fromMap(mergePdf.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> reorderPdf({required ReorderPdf reorderPdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_reorderPdf,data:FormData.fromMap(reorderPdf.toJson()),options: Options( contentType: 'multipart/form-data', responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_reorderPdf,data:FormData.fromMap(reorderPdf.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> splitPdf({required SplitPdf splitPdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_splitPdf,data:FormData.fromMap(splitPdf.toJson()),options: Options(responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_splitPdf,data:FormData.fromMap(splitPdf.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> pdfToJpg({required PdfToJpg pdfToJpg, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_pdfToJpg,data:FormData.fromMap(pdfToJpg.toJson()),options: Options(contentType: 'multipart/form-data',responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_pdfToJpg,data:FormData.fromMap(pdfToJpg.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> imageToPdf({required ImageToPdf imageToPdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_imageToPdf,data:FormData.fromMap(imageToPdf.toJson()),options: Options(responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_imageToPdf,data:FormData.fromMap(imageToPdf.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> pageNumbers({required PageNumbers pageNumber, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_pageNumbers,data:FormData.fromMap(pageNumber.toJson()),options: Options(responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_pageNumbers,data:FormData.fromMap(pageNumber.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> rotatePdf({required RotatePdf rotatePdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_rotatePdf,data:FormData.fromMap(rotatePdf.toJson()),options: Options(responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_rotatePdf,data:FormData.fromMap(rotatePdf.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> unprotectPdf({required UnProtectPdf unlockOdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_unprotectPdf,data:FormData.fromMap(unlockOdf.toJson()),options: Options(responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_unprotectPdf,data:FormData.fromMap(unlockOdf.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> protectpdf({required ProtectPdf protectPdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_protectpdf,data:FormData.fromMap(protectPdf.toJson()),options: Options(responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_protectpdf,data:FormData.fromMap(protectPdf.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> compressPdf({required CompressPdf compressPdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_compressPdf,data:FormData.fromMap(compressPdf.toJson()),options: Options(responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_compressPdf,data:FormData.fromMap(compressPdf.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> watermarkPdf({required WatermarkPdf watermarkPdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_watermarkPdf,data:FormData.fromMap(watermarkPdf.toJson()),options: Options(responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_watermarkPdf,data:FormData.fromMap(watermarkPdf.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> extractText({required ExtractText extractText, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_extractText,data:FormData.fromMap(extractText.toJson()),options: Options(responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_extractText,data:FormData.fromMap(extractText.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> grayscalePdf({required GrayscalePdf grayscalePdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_grayscalePdf,data:FormData.fromMap(grayscalePdf.toJson()),options: Options(responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_grayscalePdf,data:FormData.fromMap(grayscalePdf.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> cropPdf({required CropPdf cropPdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_cropPdf,data:FormData.fromMap(cropPdf.toJson()),options: Options(responseType: ResponseType.bytes),cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_cropPdf,data:FormData.fromMap(cropPdf.toJson()),options: _fileResult,cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   /// Returns JSON metadata (title, author, subject, etc.) — not a file download.
   Future<Response<dynamic>> getMetadata({required GetMetadata getMetadata, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_getMetadata, data: FormData.fromMap(getMetadata.toJson()), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_getMetadata, data: FormData.fromMap(getMetadata.toJson()), options: _report, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> editMetadata({required EditMetadata editMetadata, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_editMetadata, data: FormData.fromMap(editMetadata.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_editMetadata, data: FormData.fromMap(editMetadata.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> headerFooter({required HeaderFooter headerFooter, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_headerFooter, data: FormData.fromMap(headerFooter.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_headerFooter, data: FormData.fromMap(headerFooter.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> repairPdf({required RepairPdf repairPdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_repairPdf, data: FormData.fromMap(repairPdf.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_repairPdf, data: FormData.fromMap(repairPdf.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> flattenPdf({required FlattenPdf flattenPdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_flattenPdf, data: FormData.fromMap(flattenPdf.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_flattenPdf, data: FormData.fromMap(flattenPdf.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> addBlankPages({required AddBlankPages addBlankPages, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_addBlankPages, data: FormData.fromMap(addBlankPages.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_addBlankPages, data: FormData.fromMap(addBlankPages.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> stampPdf({required StampPdf stampPdf, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_stampPdf, data: FormData.fromMap(stampPdf.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_stampPdf, data: FormData.fromMap(stampPdf.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> placeImage({required PlaceImage placeImage, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_placeImage, data: FormData.fromMap(placeImage.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_placeImage, data: FormData.fromMap(placeImage.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> compressImage({required CompressImage req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_compressImage, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_compressImage, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> convertToJpg({required ConvertToJpg req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_convertToJpg, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_convertToJpg, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> convertFromJpg({required ConvertFromJpg req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_convertFromJpg, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_convertFromJpg, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> resizeImage({required ResizeImage req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_resizeImage, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_resizeImage, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> rotateImage({required RotateImage req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_rotateImage, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_rotateImage, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> flipImage({required FlipImage req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_flipImage, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_flipImage, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> borderImage({required BorderImage req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_borderImage, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_borderImage, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> pdfToWord({required PdfToOffice req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_pdfToWord, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_pdfToWord, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> pdfToExcel({required PdfToOffice req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_pdfToExcel, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_pdfToExcel, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> pdfToPptx({required PdfToOffice req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_pdfToPptx, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_pdfToPptx, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> redactPdf({required RedactPdf req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_redactPdf, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_redactPdf, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> duplicatePages({required DuplicatePages req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_duplicatePages, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_duplicatePages, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   /// Returns the bookmark tree as JSON (not a file download).
   Future<Response<dynamic>> getBookmarks({required GetBookmarks req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_getBookmarks, data: FormData.fromMap(req.toJson()), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_getBookmarks, data: FormData.fromMap(req.toJson()), options: _report, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> editBookmarks({required EditBookmarks req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_editBookmarks, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_editBookmarks, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> createForm({required CreateForm req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_createForm, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_createForm, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   /// Returns the PDF's existing form fields as JSON (not a file download).
   Future<Response<dynamic>> getFormFields({required GetFormFields req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_getFormFields, data: FormData.fromMap(req.toJson()), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_getFormFields, data: FormData.fromMap(req.toJson()), options: _report, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   /// Suggested fields for a printed form; JSON, no file is produced.
   Future<Response<dynamic>> detectFormFields({required GetFormFields req, CancelToken? cancelToken}) async {
-    return await DioSingleton().dio.post(_detectFormFields, data: FormData.fromMap(req.toJson()), cancelToken: cancelToken);
+    return await DioSingleton().dio.post(_detectFormFields, data: FormData.fromMap(req.toJson()), options: _report, cancelToken: cancelToken);
   }
 
   Future<Response<Uint8List>> fillFlatten({required FillFlatten req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_fillFlatten, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_fillFlatten, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> removeMetadata({required RemoveMetadata req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_removeMetadata, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_removeMetadata, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> extractImages({required ExtractImages req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_extractImages, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_extractImages, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> sanitizePdf({required SanitizePdf req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_sanitizePdf, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_sanitizePdf, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> splitBySize({required SplitBySize req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_splitBySize, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_splitBySize, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> mirrorPdf({required MirrorPdf req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_mirrorPdf, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_mirrorPdf, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> resizePage({required ResizePage req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_resizePage, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_resizePage, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> scalePdf({required ScalePdf req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_scalePdf, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_scalePdf, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> insertPdf({required InsertPdf req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_insertPdf, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_insertPdf, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> extractEmbeddedFiles({required ExtractEmbeddedFiles req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_extractEmbedded, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_extractEmbedded, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   /// Adds every mark in the document as real PDF annotations, in a single request.
   Future<Response<Uint8List>> annotatePdf({required AnnotatePdf req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
     return await DioSingleton().dio.post(_annotatePdf,
         data: FormData.fromMap(req.toJson()),
-        options: Options(responseType: ResponseType.bytes),
+        options: _fileResult,
         cancelToken: cancelToken,
         onSendProgress: onSendProgress);
   }
@@ -348,36 +355,37 @@ class PdfService {
     return await DioSingleton().dio.post(url,
         data: FormData.fromMap(req.toJson()),
         queryParameters: req.query.isEmpty ? null : req.query,
+        options: _report,
         cancelToken: cancelToken,
         onSendProgress: onSendProgress);
   }
 
   /// Returns a JSON analysis report — not a file download.
   Future<Response<dynamic>> analyzePdf({required AnalyzePdf req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_analyzePdf, data: FormData.fromMap(req.toJson()), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_analyzePdf, data: FormData.fromMap(req.toJson()), options: _report, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> replacePages({required ReplacePages req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_replacePages, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_replacePages, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> extractFonts({required ExtractFonts req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_extractFonts, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_extractFonts, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> filterImage({required FilterImage req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_filterImage, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_filterImage, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> removeBlankPages({required RemoveBlankPages req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_removeBlankPages, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_removeBlankPages, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> optimizePdf({required OptimizePdf req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_optimizePdf, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_optimizePdf, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 
   Future<Response<Uint8List>> nUpPdf({required NUp req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
-    return await DioSingleton().dio.post(_nUpPdf, data: FormData.fromMap(req.toJson()), options: Options(responseType: ResponseType.bytes), cancelToken: cancelToken, onSendProgress: onSendProgress);
+    return await DioSingleton().dio.post(_nUpPdf, data: FormData.fromMap(req.toJson()), options: _fileResult, cancelToken: cancelToken, onSendProgress: onSendProgress);
   }
 }
