@@ -2,6 +2,7 @@
 library;
 
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/material.dart';
 import 'package:form_engine/form_engine.dart' as engine;
@@ -11,11 +12,17 @@ import 'package:pdf_craft/pages/form-editor/form_field_type.dart';
 abstract final class ExistingFormImport {
   /// Whether [file] looks like it carries a form, without a network round trip.
   ///
-  /// A byte scan for the AcroForm dictionary: cheap, and only used to decide whether to offer
-  /// loading the fields, which then asks the server for the real answer.
-  static Future<bool> mayHaveForm(File file) async {
+  /// A byte scan for the AcroForm dictionary, only used to decide whether to offer loading the
+  /// fields, which then asks the server for the real answer. Run on a background isolate: the
+  /// whole file is read and scanned, which janked the editor's opening on a large PDF.
+  static Future<bool> mayHaveForm(File file) {
+    final path = file.path;
+    return Isolate.run(() => _containsAcroForm(path));
+  }
+
+  static bool _containsAcroForm(String path) {
     try {
-      final bytes = await file.readAsBytes();
+      final bytes = File(path).readAsBytesSync();
       const marker = '/AcroForm';
       final codes = marker.codeUnits;
       outer:

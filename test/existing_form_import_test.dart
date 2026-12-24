@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:form_engine/form_engine.dart' as engine;
 import 'package:pdf_craft/pages/form-editor/existing_form_import.dart';
@@ -83,5 +85,15 @@ void main() {
     ]);
     expect(pages[1]!.first.behaviour.password, isTrue);
     expect(pages[1]!.last.behaviour.editable, isTrue);
+  });
+
+  test('mayHaveForm finds the AcroForm marker and reports a plain file as formless', () async {
+    final dir = await Directory.systemTemp.createTemp('form_scan');
+    addTearDown(() => dir.delete(recursive: true));
+    final withForm = File('${dir.path}/a.pdf')..writeAsStringSync('%PDF-1.7 << /AcroForm 5 0 R >>');
+    final plain = File('${dir.path}/b.pdf')..writeAsStringSync('%PDF-1.7 << /Pages 2 0 R >>');
+    expect(await ExistingFormImport.mayHaveForm(withForm), isTrue);
+    expect(await ExistingFormImport.mayHaveForm(plain), isFalse);
+    expect(await ExistingFormImport.mayHaveForm(File('${dir.path}/missing.pdf')), isFalse);
   });
 }
