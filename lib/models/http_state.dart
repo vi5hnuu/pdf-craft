@@ -98,6 +98,7 @@ class HttpState {
     final l = L10n.current;
     return switch (code) {
       'INSUFFICIENT_CREDITS' => l.errCodeNoCredits,
+      'NOTHING_CHANGED' => l.errCodeNothingChanged,
       'PDF_ENCRYPTED' => l.errCodeEncrypted,
       'PDF_WRONG_PASSWORD' => l.errCodeWrongPassword,
       'INVALID_FILE' || 'UNSUPPORTED_MEDIA_TYPE' => l.errCodeInvalidFile,

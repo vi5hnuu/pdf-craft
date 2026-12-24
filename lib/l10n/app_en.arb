@@ -2494,5 +2494,7 @@
   "batchStoppedNoCredits": "Batch stopped: you're out of credits. Finished files are kept.",
   "@batchStoppedNoCredits": {},
   "compareOpenFailed": "One of the files couldn't be opened",
-  "@compareOpenFailed": {}
+  "@compareOpenFailed": {},
+  "errCodeNothingChanged": "Nothing needed changing in this file, so no credit was used.",
+  "@errCodeNothingChanged": {}
 }
