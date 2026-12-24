@@ -195,21 +195,36 @@ mixin ToolViewMixin<T extends StatefulWidget> on State<T>, ToolResultHandler<T> 
     }
   }
 
+  /// The run the overlay last showed, so leaving the screen can tell an upload in progress from
+  /// one the server already has.
+  HttpState? _shownRun;
+
+  /// The upload has finished and the server is working. The credit is charged when it is done,
+  /// so cancelling now would cost the user the credit and lose the result.
+  bool get _serverHasIt => _shownRun?.loading == true && (_shownRun?.progress ?? 0) >= 1;
+
   @override
   void dispose() {
-    // Leaving the screen used to leave the upload running: cancelTool had exactly one caller,
-    // the overlay's Cancel button, so backing out mid-upload left a request of up to the
-    // 50 MB limit streaming with nothing left to receive the result.
-    cancelTool();
+    // Leaving mid-upload cancels it: nothing has been spent and the bytes would go nowhere. Once
+    // the server has the file the run is left to finish — the bloc outlives this screen and
+    // saves the result, which then appears in Results.
+    if (_serverHasIt) {
+      NotificationService.showSnackbar(text: L10n.current.procContinuesInBackground, kind: SnackKind.info);
+    } else {
+      cancelTool();
+    }
     super.dispose();
   }
 
-  /// The processing overlay for [s], with Cancel wired to the active request.
+  /// The processing overlay for [s], with Cancel wired to the active request while it can still
+  /// be cancelled for free.
   Widget processingOverlay(HttpState? s, {String? label}) {
+    _shownRun = s;
+    final cancellable = _cancelToken != null && !_cancelToken!.isCancelled && !_serverHasIt;
     return ProcessingOverlay(
       httpState: s,
       label: label,
-      onCancel: (_cancelToken != null && !_cancelToken!.isCancelled) ? cancelTool : null,
+      onCancel: cancellable ? cancelTool : null,
     );
   }
 }

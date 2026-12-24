@@ -12,7 +12,13 @@ import 'package:pdf_craft/singletons/logger_singleton.dart';
 import 'package:pdf_craft/utils/network_utils.dart';
 
 class DioSingleton {
-  final Dio dio = Dio();
+  // No send timeout: a 50 MB upload on a slow connection legitimately takes minutes, and its
+  // progress is visible. Connecting and waiting for the result were unbounded, so a stalled
+  // server left the overlay spinning until the user gave up.
+  final Dio dio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 20),
+    receiveTimeout: const Duration(minutes: 3),
+  ));
   static final DioSingleton _instance = DioSingleton._();
 
   DioSingleton._() {

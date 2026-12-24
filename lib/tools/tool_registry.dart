@@ -198,7 +198,7 @@ class ToolRegistry {
 
   static final List<ToolDef> tools = [
     // ---- PDF Tools ----
-    ToolDef(id: 'merge', name: 'Merge PDF', icon: Icons.merge, category: ToolCategories.pdf, route: AppRoutes.mergePdfRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: null),
+    ToolDef(id: 'merge', name: 'Merge PDF', icon: Icons.merge, category: ToolCategories.pdf, route: AppRoutes.mergePdfRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: UploadLimits.maxFiles),
     ToolDef(id: 'split', name: 'Split PDF', icon: Icons.call_split, category: ToolCategories.pdf, route: AppRoutes.splitPdfRoute, extensions: _pdf),
     ToolDef(id: 'organize', name: 'Organize Pages', icon: Icons.dashboard_customize_outlined, category: ToolCategories.pdf, route: AppRoutes.organizePagesRoute, extensions: _pdf),
     ToolDef(id: 'extract-pages', name: 'Extract Pages', icon: Icons.content_cut, category: ToolCategories.pdf, route: AppRoutes.extractPagesRoute, extensions: _pdf),
@@ -244,7 +244,7 @@ class ToolRegistry {
     ToolDef(id: 'extract-images', name: 'Extract Images', icon: Icons.collections_outlined, category: ToolCategories.convert, route: AppRoutes.extractImagesRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'extract-embedded', name: 'Extract Attachments', icon: Icons.attachment_outlined, category: ToolCategories.convert, route: AppRoutes.extractEmbeddedRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'extract-fonts', name: 'Extract Fonts', icon: Icons.font_download_outlined, category: ToolCategories.convert, route: AppRoutes.extractFontsRoute, extensions: _pdf, isHeavy: true),
-    ToolDef(id: 'image-to-pdf', name: 'Image to PDF', icon: Icons.picture_as_pdf_outlined, category: ToolCategories.convert, route: AppRoutes.imageToPdfRoute, extensions: _imagesIn, multiSelect: true, minSelection: 1, maxSelection: null, isHeavy: true),
+    ToolDef(id: 'image-to-pdf', name: 'Image to PDF', icon: Icons.picture_as_pdf_outlined, category: ToolCategories.convert, route: AppRoutes.imageToPdfRoute, extensions: _imagesIn, multiSelect: true, minSelection: 1, maxSelection: UploadLimits.maxFiles, isHeavy: true),
     ToolDef(id: 'pdf-to-word', name: 'PDF to Word', icon: Icons.description_outlined, category: ToolCategories.convert, route: AppRoutes.pdfToWordRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'pdf-to-excel', name: 'PDF to Excel', icon: Icons.table_chart_outlined, category: ToolCategories.convert, route: AppRoutes.pdfToExcelRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'pdf-to-pptx', name: 'PDF to PowerPoint', icon: Icons.slideshow_outlined, category: ToolCategories.convert, route: AppRoutes.pdfToPptxRoute, extensions: _pdf, isHeavy: true),
@@ -268,7 +268,7 @@ class ToolRegistry {
     ToolDef(id: 'pdf-to-json', name: 'PDF to JSON', icon: Icons.code, category: ToolCategories.security, route: AppRoutes.pdfToJsonRoute, extensions: _pdf, isHeavy: true),
 
     // ---- Batch ----
-    ToolDef(id: 'batch', name: 'Batch Process', icon: Icons.layers, category: ToolCategories.batch, route: AppRoutes.batchProcessRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: null, isHeavy: true),
+    ToolDef(id: 'batch', name: 'Batch Process', icon: Icons.layers, category: ToolCategories.batch, route: AppRoutes.batchProcessRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: UploadLimits.maxFiles, isHeavy: true),
 
     // ---- Image Studio (extra carries the op) ----
     ToolDef(id: 'img-compress', name: 'Compress Image', icon: Icons.compress, category: ToolCategories.imageStudio, route: AppRoutes.imageStudioRoute, extensions: ['.jpg', '.jpeg', '.png', '.bmp', '.gif'], extra: {'op': ImageStudioOp.compress}),

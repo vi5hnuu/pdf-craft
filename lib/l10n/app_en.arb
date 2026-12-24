@@ -2470,5 +2470,9 @@
   "accountDeleteFailed": "Your account couldn't be deleted. Check your connection and try again.",
   "@accountDeleteFailed": {},
   "renameInvalidName": "A name can't contain / or \\",
-  "@renameInvalidName": {}
+  "@renameInvalidName": {},
+  "procProcessingCanLeave": "Processing on the server. You can leave this screen; the result is saved to Results.",
+  "@procProcessingCanLeave": {},
+  "procContinuesInBackground": "Still processing. The result will be saved to Results.",
+  "@procContinuesInBackground": {}
 }

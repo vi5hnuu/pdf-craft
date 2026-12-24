@@ -480,7 +480,6 @@ class PdfBloc extends Bloc<PdfEvent, PdfState> {
     });
   }
 
-  // Shared handler: emits loading → upload progress → done/error
   /// A JSON request whose list result lands in `extras['fields']` of [key]; no file is saved.
   Future<void> _fetchFields({
     required Emitter<PdfState> emit,
@@ -502,6 +501,7 @@ class PdfBloc extends Bloc<PdfEvent, PdfState> {
     }
   }
 
+  // Shared handler: emits loading → upload progress → done/error
   Future<void> _handle({
     required Emitter<PdfState> emit,
     required String key,
