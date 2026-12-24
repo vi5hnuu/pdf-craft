@@ -74,8 +74,8 @@ class _FormEditorViewState extends State<FormEditorView>
   /// Placing and dragging fields is fiddly on a phone and a mistaken delete used to mean
   /// re-placing the field by hand. Encoded schemas are cheap and avoid any risk of the
   /// snapshot sharing mutable state with the live fields.
-  final List<Map<String, Object?>> _undoStack = [];
-  final List<Map<String, Object?>> _redoStack = [];
+  final List<_Snapshot> _undoStack = [];
+  final List<_Snapshot> _redoStack = [];
   static const _maxUndo = 30;
 
   /// What the last snapshot was taken for, so a run of edits to one thing (typing a name,
@@ -472,17 +472,24 @@ class _FormEditorViewState extends State<FormEditorView>
     _redoStack.clear();
   }
 
-  Map<String, Object?> _snapshot() => const engine.SchemaCodec().encode(_toSchema());
+  _Snapshot _snapshot() => (
+        schema: const engine.SchemaCodec().encode(_toSchema()),
+        replacesExisting: _replacesExisting,
+      );
 
   void _undo() => _step(from: _undoStack, to: _redoStack);
 
   void _redo() => _step(from: _redoStack, to: _undoStack);
 
-  void _step({required List<Map<String, Object?>> from, required List<Map<String, Object?>> to}) {
+  void _step({required List<_Snapshot> from, required List<_Snapshot> to}) {
     if (from.isEmpty) return;
     to.add(_snapshot());
     _lastUndoKey = null;
-    _applySchema(const engine.SchemaCodec().decode(from.removeLast()));
+    final target = from.removeLast();
+    // Undoing "Edit existing" must also drop the replace flag, or Create would delete the
+    // document's original form while building only the fields placed by hand.
+    _replacesExisting = target.replacesExisting;
+    _applySchema(const engine.SchemaCodec().decode(target.schema));
     setState(() => _selectedId = null);
     _scheduleDraftSave();
   }
@@ -2224,6 +2231,9 @@ class _FormEditorViewState extends State<FormEditorView>
     super.dispose();
   }
 }
+
+/// One undo step: the layout, and whether Create would replace the document's own form.
+typedef _Snapshot = ({Map<String, Object?> schema, bool replacesExisting});
 
 /// A palette shortcut that places a linked group of toggles.
 class _GroupPaletteEntry {
