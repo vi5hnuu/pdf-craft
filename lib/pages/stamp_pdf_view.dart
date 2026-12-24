@@ -169,7 +169,7 @@ class _StampPdfViewState extends State<StampPdfView>
                       width: double.infinity,
                       child: FilledButton.icon(
                         onPressed: _stampFile != null ? _onStamp : null,
-                        icon: const Icon(Icons.photo_filter),
+                        icon: const Icon(Icons.approval_outlined),
                         label: Text(ToolStrings.name(context, 'stamp')),
                       ),
                     ),

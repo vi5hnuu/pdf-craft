@@ -384,7 +384,7 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           const SizedBox(height: 16),
           FilledButton.icon(
-            icon: const Icon(Icons.edit_note),
+            icon: const Icon(Icons.dynamic_form_outlined),
             label: Text(ToolStrings.name(context, 'fill-form')),
             onPressed: () => GoRouter.of(context).pushReplacementNamed(
               AppRoutes.formPdfRoute.name,

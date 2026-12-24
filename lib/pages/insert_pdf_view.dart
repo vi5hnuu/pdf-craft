@@ -129,7 +129,7 @@ class _InsertPdfViewState extends State<InsertPdfView>
                 ),
                 child: FilledButton.icon(
                   onPressed: (loading || _basePages == 0) ? null : _onInsert,
-                  icon: const Icon(Icons.merge_type),
+                  icon: const Icon(Icons.post_add),
                   label: Text(L10n.of(context).insertAndSave),
                 ),
               ),

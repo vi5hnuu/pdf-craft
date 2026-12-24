@@ -94,7 +94,7 @@ class _ReplacePagesViewState extends State<ReplacePagesView>
                         onPressed: _swap,
                       ),
                     ),
-                    _fileCard(theme, L10n.of(context).replaceWith, _replacement, Icons.find_replace),
+                    _fileCard(theme, L10n.of(context).replaceWith, _replacement, Icons.change_circle_outlined),
                     const SizedBox(height: 20),
                     Text(L10n.of(context).rangeToReplace, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 6),
@@ -132,7 +132,7 @@ class _ReplacePagesViewState extends State<ReplacePagesView>
                 ),
                 child: FilledButton.icon(
                   onPressed: (loading || _basePages == 0) ? null : _onReplace,
-                  icon: const Icon(Icons.find_replace),
+                  icon: const Icon(Icons.change_circle_outlined),
                   label: Text(L10n.of(context).replaceAndSave),
                 ),
               ),
