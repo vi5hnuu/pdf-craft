@@ -2276,5 +2276,19 @@
   "calcPickInputs": "Fields to calculate from",
   "@calcPickInputs": {},
   "calcNoInputs": "Add number fields to calculate from them",
-  "@calcNoInputs": {}
+  "@calcNoInputs": {},
+  "formCopyToAllPages": "Copy to all pages",
+  "@formCopyToAllPages": {},
+  "formCopiedToPages": "Copied to {count} pages",
+  "@formCopiedToPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "formCopyToPagesFailed": "Couldn't read the other pages",
+  "@formCopyToPagesFailed": {},
+  "formPageLoadFailed": "This page couldn't be displayed",
+  "@formPageLoadFailed": {}
 }

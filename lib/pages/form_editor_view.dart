@@ -27,6 +27,8 @@ import 'package:pdf_craft/services/forms/form_draft_store.dart';
 import 'package:pdfx/pdfx.dart';
 import 'package:pdf_craft/theme/app_radius.dart';
 import 'package:pdf_craft/widgets/tool_pane.dart';
+import 'package:pdf_craft/widgets/tool_error_state.dart';
+import 'package:pdf_craft/singletons/notification_service.dart';
 
 
 
@@ -48,6 +50,9 @@ class _FormEditorViewState extends State<FormEditorView>
   int _totalPages = 0;
   PdfPageImage? _pageImage;
   bool _loadingPage = true;
+
+  /// Set when the document or a page could not be rendered; the spinner used to spin forever.
+  bool _pageFailed = false;
 
   final Map<int, List<EditorField>> _pageFields = {};
   final Map<int, Size> _pagePoints = {};
@@ -211,13 +216,21 @@ class _FormEditorViewState extends State<FormEditorView>
       // be known so fractional rects land in the right place.
       await _restoreDraft();
     } catch (_) {
-      if (mounted) setState(() => _loadingPage = false);
+      if (mounted) {
+        setState(() {
+          _loadingPage = false;
+          _pageFailed = true;
+        });
+      }
     }
   }
 
   Future<void> _loadPage(int pageNo) async {
     if (_doc == null) return;
-    setState(() => _loadingPage = true);
+    setState(() {
+      _loadingPage = true;
+      _pageFailed = false;
+    });
     try {
       final page = await _doc!.getPage(pageNo);
       _pagePoints[pageNo] = Size(page.width, page.height);
@@ -236,8 +249,60 @@ class _FormEditorViewState extends State<FormEditorView>
         _tc.value = Matrix4.identity();
       });
     } catch (_) {
-      if (mounted) setState(() => _loadingPage = false);
+      if (mounted) {
+        setState(() {
+          _loadingPage = false;
+          _pageFailed = true;
+        });
+      }
     }
+  }
+
+  /// Measures every page the author has not opened, so fields placed on them by
+  /// [_copyToAllPages] can be converted to points on Create.
+  Future<void> _measureAllPages() async {
+    final doc = _doc;
+    if (doc == null) return;
+    for (var n = 1; n <= _totalPages; n++) {
+      if (_pagePoints.containsKey(n)) continue;
+      final page = await doc.getPage(n);
+      _pagePoints[n] = Size(page.width, page.height);
+      await page.close();
+    }
+  }
+
+  /// Places a copy of [source] at the same spot on every other page.
+  ///
+  /// For what a form repeats on each page — name, date, initials. Each copy gets its own name,
+  /// so the copies hold separate values; a shared name would link them into one field.
+  Future<void> _copyToAllPages(EditorField source) async {
+    if (_totalPages < 2) return;
+    try {
+      await _measureAllPages();
+    } catch (_) {
+      NotificationService.showSnackbar(text: L10n.current.formCopyToPagesFailed);
+      return;
+    }
+    if (!mounted) return;
+    _pushUndo();
+    final taken = _pageFields.values.expand((l) => l).map((f) => f.name).toSet();
+    var copies = 0;
+    setState(() {
+      for (var n = 1; n <= _totalPages; n++) {
+        if (n == _currentPage) continue;
+        var name = '${source.name}_p$n';
+        while (taken.contains(name)) {
+          name = '${source.type.wire}_${_autoName++}';
+        }
+        taken.add(name);
+        final copy = source.copyAs(rect: source.rect, name: name);
+        if (copy.group.isNotEmpty) copy.group = '${source.group}_p$n';
+        _pageFields.putIfAbsent(n, () => []).add(copy);
+        copies++;
+      }
+    });
+    NotificationService.showSnackbar(
+        text: L10n.current.formCopiedToPages(copies), kind: SnackKind.success);
   }
 
   // ── Points ────────────────────────────────────────────────────────────────────
@@ -635,6 +700,9 @@ class _FormEditorViewState extends State<FormEditorView>
                 case 'duplicate':
                   final selected = _fields.where((f) => f.id == _selectedId).firstOrNull;
                   if (selected != null) _duplicate(selected);
+                case 'copyToPages':
+                  final selected = _fields.where((f) => f.id == _selectedId).firstOrNull;
+                  if (selected != null) _copyToAllPages(selected);
                 case 'fit':
                   setState(() => _tc.value = Matrix4.identity());
               }
@@ -675,6 +743,17 @@ class _FormEditorViewState extends State<FormEditorView>
                   Text(L10n.of(context).duplicateField),
                 ]),
               ),
+              // Radio options are excluded: a copy on another page would be a one-option group.
+              if (_totalPages > 1)
+                PopupMenuItem(
+                  value: 'copyToPages',
+                  enabled: _selected != null && !_selected!.type.isGrouped,
+                  child: Row(children: [
+                    const Icon(Icons.file_copy_outlined, size: 20),
+                    const SizedBox(width: 12),
+                    Text(L10n.of(context).formCopyToAllPages),
+                  ]),
+                ),
               PopupMenuItem(
                 value: 'fit',
                 child: Row(children: [
@@ -730,7 +809,12 @@ class _FormEditorViewState extends State<FormEditorView>
                 Expanded(
                   child: _loadingPage
                       ? const Center(child: CircularProgressIndicator())
-                      : _buildCanvasArea(theme),
+                      : _pageFailed
+                          ? ToolErrorState(
+                              message: L10n.of(context).formPageLoadFailed,
+                              onRetry: () => _doc == null ? _open() : _loadPage(_currentPage),
+                            )
+                          : _buildCanvasArea(theme),
                 ),
                 // Horizontal strip on a phone; a grouped column in the gutter when docked,
                 // where a scroller of eleven items is the wrong shape for 1280dp.

@@ -1349,5 +1349,9 @@
   "conditionAlways": "हमेशा दिखाएँ",
   "conditionTargetMissing": "\"{name}\" अब मौजूद नहीं है",
   "calcPickInputs": "किन फ़ील्ड से गणना करें",
-  "calcNoInputs": "गणना के लिए नंबर फ़ील्ड जोड़ें"
+  "calcNoInputs": "गणना के लिए नंबर फ़ील्ड जोड़ें",
+  "formCopyToAllPages": "सभी पेज पर कॉपी करें",
+  "formCopiedToPages": "{count} पेज पर कॉपी किया",
+  "formCopyToPagesFailed": "दूसरे पेज पढ़े नहीं जा सके",
+  "formPageLoadFailed": "यह पेज दिखाया नहीं जा सका"
 }
