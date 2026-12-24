@@ -1368,12 +1368,16 @@ class _FormEditorViewState extends State<FormEditorView>
     _dragRaw = f.rect;
   }
 
-  void _endDrag() => setState(() {
-        _dragRaw = null;
-        _dragReadout = null;
-        _guideXs = const [];
-        _guideYs = const [];
-      });
+  void _endDrag() {
+    setState(() {
+      _dragRaw = null;
+      _dragReadout = null;
+      _guideXs = const [];
+      _guideYs = const [];
+    });
+    // The save scheduled when the drag started may already have run with the old position.
+    _scheduleDraftSave();
+  }
 
   /// Moves [f] by [delta] page fractions, snapping its edges and centre to other fields on the
   /// page and to the page centre when they come within [_snapPx] on screen.
@@ -1801,7 +1805,12 @@ class _FormEditorViewState extends State<FormEditorView>
           onTap: onTap,
           onPanStart: onDrag == null ? null : (_) => _pushUndo(),
           onPanUpdate: onDrag == null ? null : (d) => onDrag(d.delta),
-          onPanEnd: onDrag == null ? null : (_) => setState(() => _dragReadout = null),
+          onPanEnd: onDrag == null
+              ? null
+              : (_) {
+                  setState(() => _dragReadout = null);
+                  _scheduleDraftSave();
+                },
           // The visible dot stays 26px so it does not swamp a small field, but the *touch*
           // target is padded out to the 48dp minimum. At 26px these handles were below the
           // accessibility guideline and genuinely fiddly to hit on a phone.
