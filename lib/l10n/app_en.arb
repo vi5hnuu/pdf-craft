@@ -1059,7 +1059,7 @@
   "toolNameRepair": "Repair PDF",
   "toolDescRepair": "Attempt to repair a damaged or unreadable PDF.",
   "toolNameFlatten": "Flatten PDF",
-  "toolDescFlatten": "Fill existing form fields, then flatten them into the page.",
+  "toolDescFlatten": "Bake form fields and annotations into the page so they can no longer be changed.",
   "toolNameRemoveMetadata": "Remove Metadata",
   "toolDescRemoveMetadata": "Strip identifying metadata from the PDF.",
   "toolNameSanitize": "Sanitize PDF",

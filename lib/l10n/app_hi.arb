@@ -726,7 +726,7 @@
   "toolNameRepair": "PDF ठीक करें",
   "toolDescRepair": "ख़राब या न खुलने वाली PDF को ठीक करने की कोशिश करें।",
   "toolNameFlatten": "PDF फ़्लैटन करें",
-  "toolDescFlatten": "फ़ॉर्म फ़ील्ड भरें और फिर उन्हें पेज में मिला दें।",
+  "toolDescFlatten": "फ़ॉर्म फ़ील्ड और एनोटेशन को पेज में पक्का कर दें, ताकि वे बदले न जा सकें।",
   "toolNameRemoveMetadata": "मेटाडेटा हटाएँ",
   "toolDescRemoveMetadata": "PDF से पहचान वाला मेटाडेटा हटाएँ।",
   "toolNameSanitize": "PDF सैनिटाइज़ करें",

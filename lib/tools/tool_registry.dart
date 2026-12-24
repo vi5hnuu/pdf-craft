@@ -384,7 +384,7 @@ class ToolRegistry {
     'protect': 'Password-protect the PDF and set permissions.',
     'unprotect': 'Remove the password from a protected PDF.',
     'repair': 'Attempt to repair a damaged or unreadable PDF.',
-    'flatten': 'Fill existing form fields, then flatten them into the page.',
+    'flatten': 'Bake form fields and annotations into the page so they can no longer be changed.',
     'remove-metadata': 'Strip identifying metadata from the PDF.',
     'sanitize': 'Remove JavaScript, attachments and actions from the PDF.',
     'permission-inspector': 'See what the document allows: printing, copying, editing and form filling.',

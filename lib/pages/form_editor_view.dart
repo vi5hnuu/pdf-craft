@@ -2241,8 +2241,13 @@ class _PaletteMetrics {
   static const double labelSize = 10.5;
   static const double labelLineHeight = 1.25;
 
-  /// Icon, the gap under it, and the tile's own vertical padding.
-  static const double _chrome = 22 + 4 + 12;
+  /// Icon, the gap under it, the tile's own vertical padding and its 1pt border top and bottom.
+  /// The border was left out, so every two-line label overflowed by 2 pixels.
+  static const double _chrome = 22 + 4 + 12 + 2;
+
+  /// Wide enough for the longest single-word labels ("Paragraph", "Dropdown") at the base size;
+  /// at 66 they were cut mid-word.
+  static const double _baseWidth = 78;
 
   final double tileWidth;
   final double stripHeight;
@@ -2263,7 +2268,7 @@ class _PaletteMetrics {
     )..layout();
     final scaled = scaler.scale(labelSize);
     return _PaletteMetrics(
-      (66 * scaled / labelSize).clamp(66.0, 132.0),
+      (_baseWidth * scaled / labelSize).clamp(_baseWidth, _baseWidth * 2),
       // Plus the strip's own vertical padding.
       _chrome + painter.height + 16,
     );
