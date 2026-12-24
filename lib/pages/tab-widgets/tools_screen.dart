@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:pdf_craft/theme/app_semantic_colors.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
@@ -463,9 +464,18 @@ class ToolCard extends StatelessWidget {
           : L10n.of(context).a11yToolCardFree(
               tool.localizedName(context), _spokenDescription(context)),
       hint: isFav ? L10n.of(context).a11yFavourited : null,
-      // The card now describes itself, so its decorative children are excluded rather than
-      // announced one by one.
+      // The card now describes itself, so its children are excluded rather than announced one by
+      // one. Excluding them also removed the star and info buttons and, with no onTap here, left
+      // nothing for a screen reader to activate — so the card carries all three as actions.
       excludeSemantics: true,
+      onTap: () => tool.openPicker(context),
+      onLongPress: () => _toggleFavorite(context),
+      customSemanticsActions: {
+        CustomSemanticsAction(
+            label: isFav ? L10n.of(context).favRemove : L10n.of(context).favAdd): () =>
+            _toggleFavorite(context),
+        CustomSemanticsAction(label: L10n.of(context).a11yToolInfo): () => _showInfo(context),
+      },
       // Material + InkWell rather than a GestureDetector, so a tap shows a ripple instead of
       // looking like nothing happened while the picker opens.
       child: Material(
