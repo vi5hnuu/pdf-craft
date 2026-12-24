@@ -56,15 +56,20 @@ class _EditMetadataViewState extends State<EditMetadataView>
         ));
   }
 
+  /// Puts the PDF's current values into fields the user has not typed in yet. The load uploads the
+  /// whole file and can finish after typing has started; it must not replace that.
   void _onCurrentLoaded(Map<String, dynamic> meta) {
-    String v(String k) => meta[k]?.toString() ?? '';
+    void put(TextEditingController c, String key) {
+      if (c.text.isEmpty) c.text = meta[key]?.toString() ?? '';
+    }
+
     setState(() {
-      _titleC.text = v('title');
-      _authorC.text = v('author');
-      _subjectC.text = v('subject');
-      _keywordsC.text = v('keywords');
-      _creatorC.text = v('creator');
-      _producerC.text = v('producer');
+      put(_titleC, 'title');
+      put(_authorC, 'author');
+      put(_subjectC, 'subject');
+      put(_keywordsC, 'keywords');
+      put(_creatorC, 'creator');
+      put(_producerC, 'producer');
       _prefilled = true;
     });
   }
