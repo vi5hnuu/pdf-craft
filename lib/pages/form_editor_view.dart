@@ -146,21 +146,27 @@ class _FormEditorViewState extends State<FormEditorView>
     final draft = await store.load(widget.file.path);
     if (draft == null || draft.fields.isEmpty || !mounted) return;
 
+    // Not dismissible: a stray tap outside or a back press would otherwise read as
+    // "start fresh" and delete the draft.
     final restore = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(L10n.of(ctx).formDraftFoundTitle),
-        content: Text(L10n.of(ctx).formDraftFoundBody(draft.fields.length)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(L10n.of(ctx).formDraftStartFresh),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(L10n.of(ctx).formDraftRestore),
-          ),
-        ],
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: Text(L10n.of(ctx).formDraftFoundTitle),
+          content: Text(L10n.of(ctx).formDraftFoundBody(draft.fields.length)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(L10n.of(ctx).formDraftStartFresh),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(L10n.of(ctx).formDraftRestore),
+            ),
+          ],
+        ),
       ),
     );
     if (!mounted) return;
