@@ -81,9 +81,35 @@ class HttpState {
     }
     if (data is Map) {
       final message = data['message'];
-      if (message is String && message.trim().isNotEmpty) return message;
+      final text = message is String && message.trim().isNotEmpty ? message.trim() : null;
+      // The server writes its messages in English. Where its error code says what went wrong,
+      // a reader in another language gets that in their language; English keeps the server's
+      // own, more specific, sentence.
+      if (L10n.current.localeName != 'en') {
+        final localized = _localizedForCode(data['code'], text);
+        if (localized != null) return localized;
+      }
+      return text;
     }
     return null;
+  }
+
+  static String? _localizedForCode(Object? code, String? serverText) {
+    final l = L10n.current;
+    return switch (code) {
+      'INSUFFICIENT_CREDITS' => l.errCodeNoCredits,
+      'PDF_ENCRYPTED' => l.errCodeEncrypted,
+      'PDF_WRONG_PASSWORD' => l.errCodeWrongPassword,
+      'INVALID_FILE' || 'UNSUPPORTED_MEDIA_TYPE' => l.errCodeInvalidFile,
+      'FILE_TOO_LARGE' => msgTooLarge,
+      'RATE_LIMITED' || 'SERVER_BUSY' => l.errCodeBusy,
+      'UNAUTHORIZED' || 'FORBIDDEN' => l.errCodeSignIn,
+      'INTERNAL_ERROR' || 'SERVER_ERROR' => l.errCodeServer,
+      // Specific to the request; keep the detail but say in the reader's language what it is.
+      'BAD_REQUEST' || 'VALIDATION_FAILED' || 'MALFORMED_REQUEST' =>
+        serverText == null ? l.errCodeBadRequest : '${l.errCodeBadRequest} ($serverText)',
+      _ => null,
+    };
   }
 
   static String? _transportMessage(DioException e) {

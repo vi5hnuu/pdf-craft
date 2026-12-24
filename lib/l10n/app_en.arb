@@ -2474,5 +2474,21 @@
   "procProcessingCanLeave": "Processing on the server. You can leave this screen; the result is saved to Results.",
   "@procProcessingCanLeave": {},
   "procContinuesInBackground": "Still processing. The result will be saved to Results.",
-  "@procContinuesInBackground": {}
+  "@procContinuesInBackground": {},
+  "errCodeNoCredits": "You don't have enough credits for this.",
+  "@errCodeNoCredits": {},
+  "errCodeEncrypted": "This PDF is password-protected. Unlock it first.",
+  "@errCodeEncrypted": {},
+  "errCodeWrongPassword": "That password isn't right for this PDF.",
+  "@errCodeWrongPassword": {},
+  "errCodeInvalidFile": "This file couldn't be read. It may be damaged or not the right type.",
+  "@errCodeInvalidFile": {},
+  "errCodeBusy": "The server is busy. Try again in a moment.",
+  "@errCodeBusy": {},
+  "errCodeSignIn": "Please sign in again to continue.",
+  "@errCodeSignIn": {},
+  "errCodeServer": "Something went wrong on the server. Try again.",
+  "@errCodeServer": {},
+  "errCodeBadRequest": "Some settings weren't accepted",
+  "@errCodeBadRequest": {}
 }
