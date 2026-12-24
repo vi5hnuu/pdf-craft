@@ -65,11 +65,13 @@ class FormInspectorView extends StatelessWidget {
             children: [
               InspectorRow(l.inspFieldType, f['type']?.toString()),
               InspectorRow(l.inspFieldValue, f['value']?.toString()),
-              if (f['page'] != null) InspectorRow(l.inspFieldPage, '${f['page']}'),
+              // The API counts pages from 0.
+              if (f['page'] is num) InspectorRow(l.inspFieldPage, '${(f['page'] as num).toInt() + 1}'),
+              if (f['tooltip'] != null) InspectorRow(l.fieldTooltip, f['tooltip'].toString()),
               if (f['options'] is List && (f['options'] as List).isNotEmpty)
                 InspectorRow(l.inspFieldOptions, (f['options'] as List).join(', ')),
               if (f['required'] == true) InspectorFlag(l.inspFieldRequired, true),
-              if (f['readOnly'] == true) InspectorFlag(l.inspFieldReadOnly, true),
+              if (f['read_only'] == true) InspectorFlag(l.inspFieldReadOnly, true),
             ],
           ),
       ],
