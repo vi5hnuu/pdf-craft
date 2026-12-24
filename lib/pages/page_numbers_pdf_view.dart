@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:pdfx/pdfx.dart';
+import 'package:pdf_craft/utils/page_range.dart';
 import 'package:pdf_craft/widgets/banner_add.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf_craft/l10n/enum_labels.dart';
@@ -45,8 +47,11 @@ class _PageNumberPdfViewState extends State<PageNumberPdfView>
   PositionInfo _verticalPosition = PositionInfo.START;
   PositionInfo _horizontalPosition = PositionInfo.CENTER;
   final PaddingInfo _padding = PaddingInfo(top: 10, left: 0, bottom: 0, right: 0);
-  int _fromPage = 0;
-  int? _toPage;
+  // 1-based as typed. The fields used to send the typed number as the API's 0-based index, so
+  // "from 1 to 3" numbered pages 2 to 4.
+  final TextEditingController _fromPageC = TextEditingController(text: '1');
+  final TextEditingController _toPageC = TextEditingController();
+  int? _pageCount;
   FontName _fontName = FontName.TIMES_BOLD;
   final TextEditingController _outFileNameC = TextEditingController();
 
@@ -55,6 +60,18 @@ class _PageNumberPdfViewState extends State<PageNumberPdfView>
     super.initState();
     AdsSingleton().dispatch(LoadInterstitialAd());
     resetToolState([HttpStates.pageNumbers]);
+    _loadPageCount();
+  }
+
+  Future<void> _loadPageCount() async {
+    try {
+      final doc = await PdfDocument.openFile(widget.file.path);
+      final count = doc.pagesCount;
+      await doc.close();
+      if (mounted) setState(() => _pageCount = count);
+    } catch (_) {
+      // Only the "beyond the document" check needs the count; the run reports real failures.
+    }
   }
 
   @override
@@ -219,8 +236,7 @@ class _PageNumberPdfViewState extends State<PageNumberPdfView>
                                     labelText: L10n.of(context).fromPage,
                                     border: const OutlineInputBorder(),
                                   ),
-                                  initialValue: _fromPage.toString(),
-                                  onChanged: (v) => setState(() => _fromPage = int.tryParse(v) ?? 0),
+                                  controller: _fromPageC,
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -231,8 +247,7 @@ class _PageNumberPdfViewState extends State<PageNumberPdfView>
                                     labelText: L10n.of(context).toPageOptional,
                                     border: const OutlineInputBorder(),
                                   ),
-                                  // Fixed: was incorrectly updating _fromPage
-                                  onChanged: (v) => setState(() => _toPage = int.tryParse(v)),
+                                  controller: _toPageC,
                                 ),
                               ),
                             ],
@@ -365,6 +380,15 @@ class _PageNumberPdfViewState extends State<PageNumberPdfView>
       NotificationService.showSnackbar(text: L10n.current.invalidFontSize, kind: SnackKind.error);
       return;
     }
+    final rangeError = pageRangeMessage(
+      validatePageRange(from: _fromPageC.text, to: _toPageC.text, pageCount: _pageCount ?? 0),
+      _pageCount ?? 0,
+    );
+    if (rangeError != null) {
+      NotificationService.showSnackbar(text: rangeError, kind: SnackKind.warning);
+      return;
+    }
+    final range = resolvePageRange(from: _fromPageC.text, to: _toPageC.text, pageCount: _pageCount ?? 0);
     final uploadFile = await readForUpload(widget.file);
     if (uploadFile == null) return;
     if (!mounted) return;
@@ -377,8 +401,8 @@ class _PageNumberPdfViewState extends State<PageNumberPdfView>
         verticalPosition: _verticalPosition,
         horizontalPosition: _horizontalPosition,
         padding: _padding,
-        fromPage: _fromPage,
-        toPage: _toPage,
+        fromPage: range.fromIndex,
+        toPage: range.toIndex,
         fontName: _fontName,
         file: uploadFile,
       ), cancelToken: cancelToken));
@@ -388,6 +412,8 @@ class _PageNumberPdfViewState extends State<PageNumberPdfView>
   void dispose() {
     _fontSizeC.dispose();
     _outFileNameC.dispose();
+    _fromPageC.dispose();
+    _toPageC.dispose();
     super.dispose();
   }
 }

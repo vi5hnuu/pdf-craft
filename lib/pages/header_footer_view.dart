@@ -42,6 +42,10 @@ class _HeaderFooterViewState extends State<HeaderFooterView>
   final _toPageC      = TextEditingController();
 
   int _fontSize = 12;
+
+  /// Owns the size box so restoring or resetting settings shows the value that will be sent; an
+  /// `initialValue` field kept showing 12 while a restored 18 went to the server.
+  late final TextEditingController _fontSizeC = TextEditingController(text: '$_fontSize');
   Color _color = Colors.black;
   PdfFontName _fontName = PdfFontName.HELVETICA;
   double _topPadding = 20;
@@ -73,6 +77,7 @@ class _HeaderFooterViewState extends State<HeaderFooterView>
       _headerTextC.text = ToolSettingsService.read(saved, 'headerText', _headerTextC.text);
       _footerTextC.text = ToolSettingsService.read(saved, 'footerText', _footerTextC.text);
       _fontSize = ToolSettingsService.read(saved, 'fontSize', _fontSize);
+      _fontSizeC.text = '$_fontSize';
       _color = Color(ToolSettingsService.read(saved, 'color', _color.toARGB32()));
       _topPadding = ToolSettingsService.read(saved, 'topPadding', _topPadding);
       _bottomPadding = ToolSettingsService.read(saved, 'bottomPadding', _bottomPadding);
@@ -96,6 +101,7 @@ class _HeaderFooterViewState extends State<HeaderFooterView>
       _headerTextC.clear();
       _footerTextC.clear();
       _fontSize = 12;
+      _fontSizeC.text = '12';
       _color = Colors.black;
       _topPadding = 20;
       _bottomPadding = 20;
@@ -190,10 +196,11 @@ class _HeaderFooterViewState extends State<HeaderFooterView>
                                 SizedBox(
                                   width: 90,
                                   child: TextFormField(
-                                    initialValue: _fontSize.toString(),
+                                    controller: _fontSizeC,
                                     keyboardType: TextInputType.number,
                                     decoration: InputDecoration(labelText: L10n.of(context).sortSize, border: const OutlineInputBorder()),
-                                    onChanged: (v) => _fontSize = int.tryParse(v) ?? 12,
+                                    // setState so the live preview follows the typed size.
+                                    onChanged: (v) => setState(() => _fontSize = int.tryParse(v) ?? 12),
                                   ),
                                 ),
                               ],
@@ -381,7 +388,7 @@ class _HeaderFooterViewState extends State<HeaderFooterView>
 
   @override
   void dispose() {
-    for (final c in [_outFileNameC, _headerTextC, _footerTextC, _fromPageC, _toPageC]) {
+    for (final c in [_outFileNameC, _headerTextC, _footerTextC, _fromPageC, _toPageC, _fontSizeC]) {
       c.dispose();
     }
     super.dispose();
