@@ -268,13 +268,16 @@ class AuthService extends ChangeNotifier {
   /// swallowed (and with no token the call was skipped entirely) while the app still said
   /// "Account deleted" — the account lived on, which a deletion request must never do.
   Future<void> deleteAccount() async {
-    final token = _accessToken ?? await ensureSession();
-    if (token == null) throw AuthException(L10n.current.accountDeleteFailed);
+    // Only ever this account's own token. A plain refresh falls back to a new guest when the
+    // session has expired, and deleting with that token deleted the throwaway guest while the
+    // real account lived on behind an "Account deleted" message.
+    final token = _accessToken ?? await refreshForSameIdentity();
+    if (token == null) throw AuthException(L10n.current.accountDeleteFailed, 401);
     try {
       await _api.deleteAccount(token);
     } on AuthException catch (e) {
       if (e.statusCode != 401) rethrow;
-      final refreshed = await refreshAccessToken();
+      final refreshed = await refreshForSameIdentity();
       if (refreshed == null) throw AuthException(L10n.current.accountDeleteFailed, 401);
       await _api.deleteAccount(refreshed);
     }
