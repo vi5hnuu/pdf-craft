@@ -660,8 +660,10 @@ class _DirectoryFilesListingState extends State<DirectoryFilesListing> {
     try {
       final dir = entity.parent.path;
       final newPath = '$dir/${newName.trim()}$ext';
-      // rename() replaces an existing file of that name without a word.
-      if (await FileSystemEntity.type(newPath) != FileSystemEntityType.notFound) {
+      // rename() replaces an existing file of that name without a word. Shared storage ignores
+      // case, so "report.pdf" → "Report.pdf" finds the file itself; that is not a clash.
+      final sameFile = newPath.toLowerCase() == entity.path.toLowerCase();
+      if (!sameFile && await FileSystemEntity.type(newPath) != FileSystemEntityType.notFound) {
         NotificationService.showSnackbar(text: L10n.current.fileExists, kind: SnackKind.error);
         return;
       }
