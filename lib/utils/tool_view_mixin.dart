@@ -209,7 +209,9 @@ mixin ToolViewMixin<T extends StatefulWidget> on State<T>, ToolResultHandler<T> 
     // the server has the file the run is left to finish — the bloc outlives this screen and
     // saves the result, which then appears in Results.
     if (_serverHasIt) {
-      NotificationService.showSnackbar(text: L10n.current.procContinuesInBackground, kind: SnackKind.info);
+      // After the frame: dispose runs while the tree is locked, and showing a snackbar rebuilds.
+      WidgetsBinding.instance.addPostFrameCallback((_) => NotificationService.showSnackbar(
+          text: L10n.current.procContinuesInBackground, kind: SnackKind.info));
     } else {
       cancelTool();
     }
