@@ -2468,5 +2468,7 @@
   "splitRangeReversed": "The first page must come before the last page",
   "@splitRangeReversed": {},
   "accountDeleteFailed": "Your account couldn't be deleted. Check your connection and try again.",
-  "@accountDeleteFailed": {}
+  "@accountDeleteFailed": {},
+  "renameInvalidName": "A name can't contain / or \\",
+  "@renameInvalidName": {}
 }

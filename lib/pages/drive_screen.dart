@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:pdf_craft/utils/output_filename.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -249,7 +250,7 @@ class _DriveScreenState extends State<DriveScreen> {
       final dir = Directory(Constants.processedDirPath);
       if (!dir.existsSync()) await dir.create(recursive: true);
       final tmpFile = await _fetch(f);
-      final dest = File('${Constants.processedDirPath}/${tmpFile.path.split('/').last}');
+      final dest = File(uniquePath(Constants.processedDirPath, tmpFile.path.split('/').last));
       await tmpFile.copy(dest.path);
       FileStore().changed();
       if (mounted) NotificationService.showSnackbar(text: L10n.current.driveDownloaded, kind: SnackKind.success);

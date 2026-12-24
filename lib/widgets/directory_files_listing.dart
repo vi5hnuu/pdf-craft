@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:pdf_craft/utils/output_filename.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -612,7 +613,9 @@ class _DirectoryFilesListingState extends State<DirectoryFilesListing> {
     if (destDir == null || !mounted) return;
 
     final fileName = file.path.split('/').last;
-    final destPath = '$destDir/$fileName';
+    if (move && destDir == file.parent.path) return;
+    // Never over an existing file: a same-named file in the destination was silently replaced.
+    final destPath = uniquePath(destDir, fileName);
 
     try {
       if (move) {
@@ -644,10 +647,19 @@ class _DirectoryFilesListingState extends State<DirectoryFilesListing> {
     );
 
     if (newName == null || newName.isEmpty || newName == baseName) return;
+    if (sanitizeOutputName(newName) != newName.trim()) {
+      NotificationService.showSnackbar(text: L10n.current.renameInvalidName, kind: SnackKind.error);
+      return;
+    }
 
     try {
       final dir = entity.parent.path;
-      final newPath = '$dir/$newName$ext';
+      final newPath = '$dir/${newName.trim()}$ext';
+      // rename() replaces an existing file of that name without a word.
+      if (await FileSystemEntity.type(newPath) != FileSystemEntityType.notFound) {
+        NotificationService.showSnackbar(text: L10n.current.fileExists, kind: SnackKind.error);
+        return;
+      }
       await entity.rename(newPath);
       FileStore().changed();
       // Refresh listing
