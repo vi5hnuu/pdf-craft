@@ -86,7 +86,7 @@ class _FilesListingState extends State<FilesListing> {
                 },
               ),
             ),
-            const BannerAdd(),
+            const BannerAdd(reserveSpace: true),
           ],
         ),
       ),

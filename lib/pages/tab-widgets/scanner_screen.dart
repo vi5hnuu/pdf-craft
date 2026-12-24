@@ -80,7 +80,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                     ? _buildScanOptions(theme)
                     : _buildResult(theme, state),
               ),
-              const BannerAdd(),
+              const BannerAdd(reserveSpace: true),
             ]),
           ),
           processingOverlay(state.httpStates[HttpStates.scanToPdf], label: L10n.of(context).scanCreatingPdf),

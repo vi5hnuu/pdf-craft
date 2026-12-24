@@ -285,7 +285,7 @@ class _FilesScreenState extends State<FilesScreen> with WidgetsBindingObserver {
                 );
               },
             ),
-            const BannerAdd(),
+            const BannerAdd(reserveSpace: true),
             const SizedBox(height: 24),
           ],
         ),

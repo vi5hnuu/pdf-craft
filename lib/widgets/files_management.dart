@@ -50,7 +50,7 @@ class _FilesManagementState extends State<FilesManagement> {
               router.replace(widget.config.redirectPath!, extra: mergedResult);
             }
           } ,directoryPath: widget.config.path,multiSelect: widget.config.multiSelect,limitSelectionToExtensions: widget.config.limitToExtensions)),
-          const BannerAdd(),
+          const BannerAdd(reserveSpace: true),
         ],),
       ),
     );

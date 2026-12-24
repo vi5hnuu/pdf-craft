@@ -179,7 +179,7 @@ class _SearchScreenState extends State<SearchScreen> {
             _buildFilterSortBar(theme),
             Expanded(child: _buildBody(theme)),
             if (selecting) const SelectionBar(),
-            const BannerAdd(),
+            const BannerAdd(reserveSpace: true),
           ],
         ),
       ),
