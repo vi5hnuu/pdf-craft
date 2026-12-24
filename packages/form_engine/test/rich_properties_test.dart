@@ -123,4 +123,11 @@ void main() {
     expect(registry[FieldTypes.listbox].allowsMultiSelect, isTrue);
     expect(registry[FieldTypes.listbox].acceptsOptions, isTrue);
   });
+
+  test('appearances compare by value', () {
+    const a = FieldAppearance(borderColor: '#000000', borderWidth: 1);
+    expect(a, const FieldAppearance(borderColor: '#000000', borderWidth: 1));
+    expect(a.hashCode, const FieldAppearance(borderColor: '#000000', borderWidth: 1).hashCode);
+    expect(a, isNot(a.copyWith(rotation: 90)));
+  });
 }

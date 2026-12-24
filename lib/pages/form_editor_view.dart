@@ -5,6 +5,7 @@ import 'package:pdf_craft/pages/form-editor/field_inspector.dart';
 import 'package:pdf_craft/pages/form-editor/field_list_sheet.dart';
 import 'package:pdf_craft/pages/form-editor/field_appearance_painter.dart';
 import 'package:pdf_craft/pages/form-editor/form_field_type.dart';
+import 'package:pdf_craft/pages/form-editor/group_styles.dart';
 import 'package:pdf_craft/pages/form-editor/field_type_change.dart' show typeChangeGroups;
 
 import 'package:flutter/material.dart';
@@ -1280,6 +1281,7 @@ class _FormEditorViewState extends State<FormEditorView>
       // coordinates to the page, and _addField had no way to see them — which is why a field
       // placed while zoomed in landed outside the viewport.
       _canvasSize = Size(dispW, dispH);
+      final styles = _groupStyles;
 
       return Center(
         child: SizedBox(
@@ -1329,8 +1331,8 @@ class _FormEditorViewState extends State<FormEditorView>
                       // colour alone (WCAG 1.4.1) and a mistakenly shared name is visible as
                       // one box drawn around fields that were never meant to be linked.
                       if (!_previewMode)
-                        ..._groupOrder.map((g) => _groupOutline(g, dispW, dispH, theme)),
-                      ..._fields.map((f) => _fieldVisual(f, dispW, dispH, theme)),
+                        ...styles.groups.map((g) => _groupOutline(g, styles, dispW, dispH)),
+                      ..._fields.map((f) => _fieldVisual(f, styles, dispW, dispH, theme)),
                       ..._guides(dispW, dispH, theme),
                     ]),
                   ),
@@ -1455,52 +1457,14 @@ class _FormEditorViewState extends State<FormEditorView>
     ];
   }
 
-  /// Distinct colours for grouped fields.
-  ///
-  /// Chosen to stay legible over a white page and to remain distinguishable for the common
-  /// forms of colour blindness (blue/orange/purple/teal carry different lightness as well as
-  /// hue). Colour alone is never the only cue — every grouped field also carries the group's
-  /// letter, so the grouping survives a greyscale print or a colour-blind reader.
-  static const List<Color> _groupPalette = [
-    Color(0xFF1565C0), // blue
-    Color(0xFFEF6C00), // orange
-    Color(0xFF6A1B9A), // purple
-    Color(0xFF00838F), // teal
-    Color(0xFFC62828), // red
-    Color(0xFF2E7D32), // green
-    Color(0xFF4E342E), // brown
-    Color(0xFFAD1457), // pink
-  ];
+  GroupStyles get _groupStyles => GroupStyles(_fields);
 
-  /// Groups on the current page, in the order they first appear, so a group's colour and
-  /// letter stay put while the author works rather than shuffling on every edit.
-  List<String> get _groupOrder {
-    final seen = <String>[];
-    for (final f in _fields) {
-      if (f.type.groupable && f.group.isNotEmpty && !seen.contains(f.group)) {
-        seen.add(f.group);
-      }
-    }
-    return seen;
-  }
+  Color _groupColor(String group) => _groupStyles.color(group);
 
-  Color _groupColor(String group) {
-    final index = _groupOrder.indexOf(group);
-    return index < 0 ? Colors.grey : _groupPalette[index % _groupPalette.length];
-  }
-
-  /// A, B, C… for the group. Wraps to A1, B1… beyond 26 groups, which no real form reaches
-  /// but which keeps the label unambiguous if one does.
-  String _groupLetter(String group) {
-    final index = _groupOrder.indexOf(group);
-    if (index < 0) return '?';
-    final letter = String.fromCharCode(65 + (index % 26));
-    final cycle = index ~/ 26;
-    return cycle == 0 ? letter : '$letter$cycle';
-  }
+  String _groupLetter(String group) => _groupStyles.letter(group);
 
   /// A dashed boundary around every field in [group], with the group's name at its corner.
-  Widget _groupOutline(String group, double dispW, double dispH, ThemeData theme) {
+  Widget _groupOutline(String group, GroupStyles styles, double dispW, double dispH) {
     final members =
         _fields.where((f) => f.type.groupable && f.group == group).toList();
     if (members.length < 2) return const SizedBox.shrink();
@@ -1516,7 +1480,7 @@ class _FormEditorViewState extends State<FormEditorView>
       (box.right + pad) * dispW,
       (box.bottom + pad) * dispH,
     );
-    final color = _groupColor(group);
+    final color = styles.color(group);
     return Positioned(
       left: r.left,
       top: r.top,
@@ -1533,7 +1497,7 @@ class _FormEditorViewState extends State<FormEditorView>
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 color: color,
                 child: Text(
-                  '${_groupLetter(group)} · ${members.length}',
+                  '${styles.letter(group)} · ${members.length}',
                   style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
@@ -1547,7 +1511,8 @@ class _FormEditorViewState extends State<FormEditorView>
     );
   }
 
-  Widget _fieldVisual(EditorField f, double dispW, double dispH, ThemeData theme) {
+  Widget _fieldVisual(
+      EditorField f, GroupStyles styles, double dispW, double dispH, ThemeData theme) {
     final r = Rect.fromLTWH(f.rect.left * dispW, f.rect.top * dispH, f.rect.width * dispW, f.rect.height * dispH);
     final isSel = f.id == _selectedId;
     final grouped = f.type.groupable && f.group.isNotEmpty;
@@ -1555,7 +1520,7 @@ class _FormEditorViewState extends State<FormEditorView>
     // Grouped fields take their group's colour so membership is visible at a glance; a radio
     // is far too small to carry a readable name, which is why the group used to be invisible
     // unless you opened each field in turn.
-    final primary = grouped ? _groupColor(f.group) : theme.colorScheme.primary;
+    final primary = grouped ? styles.color(f.group) : theme.colorScheme.primary;
 
     // Selecting one option lights up the rest of its group, which answers "what else is in
     // here?" without the author hunting for matching colours.
@@ -1580,7 +1545,7 @@ class _FormEditorViewState extends State<FormEditorView>
         child: Semantics(
           label: grouped
               ? L10n.of(context).a11yFieldInGroup(
-                  f.type.localizedLabel(context), f.name, _groupLetter(f.group))
+                  f.type.localizedLabel(context), f.name, styles.letter(f.group))
               : L10n.of(context).a11yField(f.type.localizedLabel(context), f.name),
           selected: isSel,
           // Clip.none so a caption drawn beside or above the field is not cut off at the
@@ -1674,7 +1639,7 @@ class _FormEditorViewState extends State<FormEditorView>
                 Positioned(
                   right: r.width + 3,
                   top: (r.height - 13) / 2,
-                  child: _groupBadge(f, primary, isSel || isSibling),
+                  child: _groupBadge(styles.letter(f.group), primary, isSel || isSibling),
                 ),
               if (grouped && !f.type.isToggle)
                 Align(
@@ -1688,7 +1653,7 @@ class _FormEditorViewState extends State<FormEditorView>
                           bottomLeft: Radius.circular(AppRadius.surface)),
                     ),
                     child: Text(
-                      _groupLetter(f.group),
+                      styles.letter(f.group),
                       style: const TextStyle(
                           fontSize: 8.5,
                           height: 1.2,
@@ -1725,14 +1690,14 @@ class _FormEditorViewState extends State<FormEditorView>
   ///
   /// Colour alone is never the only cue: the letter survives a greyscale print and a colour-blind
   /// reader, which is why grouping is shown this way rather than by tint.
-  Widget _groupBadge(EditorField f, Color primary, bool bright) => Container(
+  Widget _groupBadge(String letter, Color primary, bool bright) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 0.5),
         decoration: BoxDecoration(
           color: primary.withValues(alpha: bright ? 1 : 0.7),
           borderRadius: BorderRadius.circular(AppRadius.surface),
         ),
         child: Text(
-          _groupLetter(f.group),
+          letter,
           style: const TextStyle(
               fontSize: 8.5, height: 1.2, color: Colors.white, fontWeight: FontWeight.w700),
         ),

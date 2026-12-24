@@ -106,6 +106,21 @@ class FieldAppearance {
         if (rotation != 0) 'rotation': rotation,
       };
 
+  @override
+  bool operator ==(Object other) =>
+      other is FieldAppearance &&
+      other.borderColor == borderColor &&
+      other.backgroundColor == backgroundColor &&
+      other.textColor == textColor &&
+      other.borderWidth == borderWidth &&
+      other.borderStyle == borderStyle &&
+      other.fontFamily == fontFamily &&
+      other.rotation == rotation;
+
+  @override
+  int get hashCode => Object.hash(
+      borderColor, backgroundColor, textColor, borderWidth, borderStyle, fontFamily, rotation);
+
   static FieldAppearance fromJson(Map<String, Object?> json) => FieldAppearance(
         borderColor: json['border_color'] as String?,
         backgroundColor: switch (json['background_color'] as String?) {

@@ -239,7 +239,7 @@ class FieldAppearancePainter extends CustomPainter {
       old.type != type ||
       old.checked != checked ||
       old.pxPerPoint != pxPerPoint ||
-      old.appearance.toJson().toString() != appearance.toJson().toString() ||
+      old.appearance != appearance ||
       old.text != text ||
       old.fontSize != fontSize ||
       old.alignment != alignment;
