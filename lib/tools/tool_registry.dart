@@ -233,15 +233,15 @@ class ToolRegistry {
     ToolDef(id: 'n-up', name: 'N-Up Layout', icon: Icons.view_module_outlined, category: ToolCategories.enhance, route: AppRoutes.nUpPdfRoute, extensions: _pdf),
     ToolDef(id: 'resize-page', name: 'Resize Page Size', icon: Icons.aspect_ratio, category: ToolCategories.enhance, route: AppRoutes.resizePageRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'scale-pdf', name: 'Scale PDF', icon: Icons.zoom_out_map, category: ToolCategories.enhance, route: AppRoutes.scalePdfRoute, extensions: _pdf, isHeavy: true),
-    ToolDef(id: 'watermark', name: 'Watermark', icon: Icons.branding_watermark, category: ToolCategories.enhance, route: AppRoutes.watermarkPdfRoute, extensions: _pdf),
+    ToolDef(id: 'watermark', name: 'Watermark', icon: Icons.branding_watermark_outlined, category: ToolCategories.enhance, route: AppRoutes.watermarkPdfRoute, extensions: _pdf),
     ToolDef(id: 'grayscale', name: 'Grayscale', icon: Icons.filter_b_and_w, category: ToolCategories.enhance, route: AppRoutes.grayscalePdfRoute, extensions: _pdf),
-    ToolDef(id: 'extract-text', name: 'Extract Text', icon: Icons.text_snippet, category: ToolCategories.enhance, route: AppRoutes.extractTextRoute, extensions: _pdf, isHeavy: true),
+    ToolDef(id: 'extract-text', name: 'Extract Text', icon: Icons.text_snippet_outlined, category: ToolCategories.enhance, route: AppRoutes.extractTextRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'header-footer', name: 'Header/Footer', icon: Icons.view_headline, category: ToolCategories.enhance, route: AppRoutes.headerFooterRoute, extensions: _pdf),
     ToolDef(id: 'edit-metadata', name: 'Edit Metadata', icon: Icons.label_outline, category: ToolCategories.enhance, route: AppRoutes.editMetadataRoute, extensions: _pdf),
 
     // ---- Convert (all server-side / heavy) ----
     ToolDef(id: 'pdf-to-jpg', name: 'PDF to JPG', icon: Icons.photo_library_outlined, category: ToolCategories.convert, route: AppRoutes.pdfToJpgRoute, extensions: _pdf, isHeavy: true),
-    ToolDef(id: 'extract-images', name: 'Extract Images', icon: Icons.collections_outlined, category: ToolCategories.convert, route: AppRoutes.extractImagesRoute, extensions: _pdf, isHeavy: true),
+    ToolDef(id: 'extract-images', name: 'Extract Images', icon: Icons.image_search_outlined, category: ToolCategories.convert, route: AppRoutes.extractImagesRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'extract-embedded', name: 'Extract Attachments', icon: Icons.attachment_outlined, category: ToolCategories.convert, route: AppRoutes.extractEmbeddedRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'extract-fonts', name: 'Extract Fonts', icon: Icons.font_download_outlined, category: ToolCategories.convert, route: AppRoutes.extractFontsRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'image-to-pdf', name: 'Image to PDF', icon: Icons.picture_as_pdf_outlined, category: ToolCategories.convert, route: AppRoutes.imageToPdfRoute, extensions: _imagesIn, multiSelect: true, minSelection: 1, maxSelection: UploadLimits.maxFiles, isHeavy: true),
