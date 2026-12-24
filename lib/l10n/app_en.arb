@@ -2227,6 +2227,10 @@
   "@optionExportValueHint": {
     "description": "Hint for the exported value beside a dropdown option"
   },
+  "optionDuplicate": "Same as another option",
+  "@optionDuplicate": {
+    "description": "Inline error under a dropdown option whose text or exported value repeats another option's"
+  },
   "issueInvalidName": "\"{name}\" needs a name without dots",
   "@issueInvalidName": {
     "placeholders": {

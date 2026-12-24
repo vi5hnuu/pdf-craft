@@ -85,4 +85,28 @@ void main() {
     expect(f.conditionRef!.id, box.id);
     expect(f.conditionOperator, engine.ConditionOperator.equals);
   });
+
+  testWidgets('repeated options are flagged and do not crash the default picker',
+      (tester) async {
+    final f = _field(FieldType.dropdown, 'city')..options = ['Pune', 'Pune', 'Delhi'];
+    await _pump(tester, f);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Same as another option'), findsNWidgets(2));
+  });
+
+  testWidgets('a condition on radio options sharing an on-state lists that value once',
+      (tester) async {
+    final a = _field(FieldType.radio, 'plan_1')
+      ..group = 'plan'
+      ..exportValue = 'x';
+    final b = _field(FieldType.radio, 'plan_2')
+      ..group = 'plan'
+      ..exportValue = 'x';
+    final f = _field(FieldType.text, 'why')
+      ..conditionRef = engine.FieldRef(a.id, 'plan')
+      ..conditionField = 'plan'
+      ..conditionValue = 'x';
+    await _pump(tester, f, others: [a, b], section: 'Logic');
+    expect(tester.takeException(), isNull);
+  });
 }

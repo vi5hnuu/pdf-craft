@@ -226,8 +226,11 @@ class _FieldInspectorState extends State<FieldInspector> {
               ),
               items: [
                 DropdownMenuItem(value: '', child: Text(L10n.of(context).none)),
-                for (final o in f.options)
-                  DropdownMenuItem(value: o, child: Text(o, overflow: TextOverflow.ellipsis)),
+                // Distinct, because a repeated option would be two items with one value, which
+                // the dropdown asserts on. The options editor flags the repeat.
+                for (final o in f.options.toSet())
+                  if (o.isNotEmpty)
+                    DropdownMenuItem(value: o, child: Text(o, overflow: TextOverflow.ellipsis)),
               ],
               onChanged: (v) => _edit('value', () => f.value = v ?? ''),
             ),

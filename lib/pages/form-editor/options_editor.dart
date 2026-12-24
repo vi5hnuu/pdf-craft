@@ -80,9 +80,40 @@ class _OptionsEditorState extends State<OptionsEditor> {
     _emit();
   }
 
-  InputDecoration _decoration(String hint) => InputDecoration(
+  /// Redraws the duplicate markers, then reports the edit.
+  void _changed() {
+    setState(() {});
+    _emit();
+  }
+
+  /// Indexes of rows whose text, or whose exported value, repeats an earlier or later row.
+  ///
+  /// Two options with one value cannot be told apart in the PDF, and pickers keyed on the
+  /// value (the default, a condition) cannot list both.
+  ({Set<int> labels, Set<int> values}) _duplicates() {
+    Set<int> repeated(String Function(int i) keyOf) {
+      final byKey = <String, List<int>>{};
+      for (var i = 0; i < _labels.length; i++) {
+        final key = keyOf(i);
+        if (key.isNotEmpty) byKey.putIfAbsent(key, () => []).add(i);
+      }
+      return {for (final rows in byKey.values) if (rows.length > 1) ...rows};
+    }
+
+    String label(int i) => _labels[i].text.trim();
+    String value(int i) {
+      final v = _values[i].text.trim();
+      return _showValues && v.isNotEmpty ? v : label(i);
+    }
+
+    return (labels: repeated(label), values: repeated(value));
+  }
+
+  InputDecoration _decoration(String hint, {String? error}) => InputDecoration(
         isDense: true,
         hintText: hint,
+        errorText: error,
+        errorMaxLines: 2,
         border: const OutlineInputBorder(),
       );
 
@@ -90,20 +121,25 @@ class _OptionsEditorState extends State<OptionsEditor> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l = L10n.of(context);
+    final dup = _duplicates();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(l.optionsTitle, style: theme.textTheme.bodySmall),
       const SizedBox(height: 4),
       for (int i = 0; i < _labels.length; i++)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Row(children: [
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               flex: 3,
               child: TextField(
                 controller: _labels[i],
                 style: const TextStyle(fontSize: 14),
-                decoration: _decoration(l.optionHint(i + 1)),
-                onChanged: (_) => _emit(),
+                decoration: _decoration(l.optionHint(i + 1),
+                    error: dup.labels.contains(i) ||
+                            (!_showValues && dup.values.contains(i))
+                        ? l.optionDuplicate
+                        : null),
+                onChanged: (_) => _changed(),
               ),
             ),
             if (_showValues) ...[
@@ -113,8 +149,11 @@ class _OptionsEditorState extends State<OptionsEditor> {
                 child: TextField(
                   controller: _values[i],
                   style: const TextStyle(fontSize: 14),
-                  decoration: _decoration(l.optionExportValueHint),
-                  onChanged: (_) => _emit(),
+                  decoration: _decoration(l.optionExportValueHint,
+                      error: dup.values.contains(i) && !dup.labels.contains(i)
+                          ? l.optionDuplicate
+                          : null),
+                  onChanged: (_) => _changed(),
                 ),
               ),
             ],

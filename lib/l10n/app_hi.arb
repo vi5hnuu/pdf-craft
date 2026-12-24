@@ -1333,6 +1333,7 @@
   "protectPasswordsMismatch": "पासवर्ड मेल नहीं खाते",
   "protectUserPasswordOptional": "खाली छोड़ें ताकि कोई भी फ़ाइल खोल सके; मालिक पासवर्ड फिर भी अनुमतियाँ सुरक्षित रखता है।",
   "optionExportValueHint": "मान",
+  "optionDuplicate": "यह किसी दूसरे विकल्प जैसा ही है",
   "issueInvalidName": "\"{name}\" का नाम बिना बिंदु (.) के होना चाहिए",
   "issueInvalidPattern": "\"{name}\" का पैटर्न सही रेगुलर एक्सप्रेशन नहीं है",
   "fieldGroupName": "समूह",

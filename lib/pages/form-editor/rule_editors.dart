@@ -22,7 +22,15 @@ class RuleTarget {
   FieldType get type => first.type;
 
   /// The values the field can hold, with what to call each, or null when it is free text.
-  List<(String value, String label)>? choices(AppLocalizations l) => switch (type) {
+  ///
+  /// Each value once: two options exporting the same value are one choice to a rule, and a
+  /// repeated value would crash the picker built from this list.
+  List<(String value, String label)>? choices(AppLocalizations l) {
+    final seen = <String>{};
+    return _allChoices(l)?.where((c) => seen.add(c.$1)).toList();
+  }
+
+  List<(String value, String label)>? _allChoices(AppLocalizations l) => switch (type) {
         FieldType.checkbox => [
             (first.exportValue.isEmpty ? 'Yes' : first.exportValue, l.conditionChecked),
             ('Off', l.conditionUnchecked),
