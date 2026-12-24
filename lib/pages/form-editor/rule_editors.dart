@@ -142,19 +142,28 @@ class _ConditionEditorState extends State<ConditionEditor> {
           f.conditionRef =
               picked == null ? null : engine.FieldRef(picked.first.id, picked.pdfName);
           // A value chosen for the previous field rarely means anything for the new one.
-          f.conditionValue = picked?.choices(l)?.first.$1 ?? '';
+          final newChoices = picked?.choices(l);
+          f.conditionValue = newChoices?.first.$1 ?? '';
           _value.text = f.conditionValue;
+          // "contains" or "greater than" has no meaning against a fixed set of choices.
+          if (newChoices != null && !_appliesToChoice(f.conditionOperator)) {
+            f.conditionOperator = engine.ConditionOperator.equals;
+          }
         }),
       ),
       if (target != null) ...[
         const SizedBox(height: 8),
         DropdownButtonFormField<engine.ConditionOperator>(
+          // Rebuilt per target, so a reset operator shows as reset.
+          key: ValueKey('op_${target.pdfName}'),
           initialValue: f.conditionOperator,
           isExpanded: true,
           decoration: decoration,
           items: [
             for (final o in engine.ConditionOperator.values)
-              if (choices == null || _appliesToChoice(o))
+              // An imported rule may already use another operator on a choice; it stays
+              // listed so the rule is shown as it is rather than asserting.
+              if (choices == null || _appliesToChoice(o) || o == f.conditionOperator)
                 DropdownMenuItem(value: o, child: Text(_operatorLabel(l, o))),
           ],
           onChanged: (v) =>

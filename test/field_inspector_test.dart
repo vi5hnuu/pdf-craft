@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:form_engine/form_engine.dart' as engine;
 import 'package:pdf_craft/l10n/l10n.dart';
 import 'package:pdf_craft/pages/form-editor/editor_field.dart';
 import 'package:pdf_craft/pages/form-editor/field_inspector.dart';
@@ -55,5 +56,33 @@ void main() {
     await _pump(tester, f, section: 'Rules');
     expect(tester.takeException(), isNull);
     expect(find.text('5'), findsOneWidget);
+  });
+
+  testWidgets('an imported operator that a choice target does not offer is still shown',
+      (tester) async {
+    final box = _field(FieldType.checkbox, 'agree');
+    final f = _field(FieldType.text, 'why')
+      ..conditionRef = engine.FieldRef(box.id, 'agree')
+      ..conditionField = 'agree'
+      ..conditionOperator = engine.ConditionOperator.greaterThan;
+    await _pump(tester, f, others: [box], section: 'Logic');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('picking a choice target resets an operator it does not support', (tester) async {
+    final amount = _field(FieldType.number, 'amount');
+    final box = _field(FieldType.checkbox, 'agree');
+    final f = _field(FieldType.text, 'why')
+      ..conditionRef = engine.FieldRef(amount.id, 'amount')
+      ..conditionField = 'amount'
+      ..conditionOperator = engine.ConditionOperator.greaterThan;
+    await _pump(tester, f, others: [amount, box], section: 'Logic');
+    await tester.tap(find.text('amount').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('agree').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(f.conditionRef!.id, box.id);
+    expect(f.conditionOperator, engine.ConditionOperator.equals);
   });
 }
