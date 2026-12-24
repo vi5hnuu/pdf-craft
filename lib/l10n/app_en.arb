@@ -2496,5 +2496,7 @@
   "compareOpenFailed": "One of the files couldn't be opened",
   "@compareOpenFailed": {},
   "errCodeNothingChanged": "Nothing needed changing in this file, so no credit was used.",
-  "@errCodeNothingChanged": {}
+  "@errCodeNothingChanged": {},
+  "imageSizeRange": "Use a width and height between 1 and 10000 pixels",
+  "@imageSizeRange": {}
 }
