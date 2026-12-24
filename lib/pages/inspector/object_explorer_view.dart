@@ -15,7 +15,6 @@ import 'package:pdf_craft/state/pdf-state/pdf_bloc.dart';
 import 'package:pdf_craft/utils/http_states.dart';
 import 'package:pdf_craft/utils/tool_result_handler.dart';
 import 'package:pdf_craft/utils/tool_view_mixin.dart';
-import 'package:pdf_craft/widgets/banner_add.dart';
 import 'package:pdf_craft/widgets/tool_pane.dart';
 
 /// Lists the file's indirect (COS) objects.
@@ -145,7 +144,6 @@ class _ObjectExplorerViewState extends State<ObjectExplorerView>
             },
           ),
         ),
-        const BannerAdd(),
       ])),
     );
   }

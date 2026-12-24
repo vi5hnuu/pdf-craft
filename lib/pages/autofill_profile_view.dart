@@ -139,6 +139,7 @@ class _AutofillProfileViewState extends State<AutofillProfileView> {
         ],
       ),
       body: ToolPane(
+        showAd: false,
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : AutofillGroup(
