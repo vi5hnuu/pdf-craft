@@ -60,9 +60,12 @@ class FieldInspector extends StatefulWidget {
   /// Every field on the form, across pages, for picking what a rule depends on.
   final Iterable<EditorField> Function() allFields;
 
-  /// Called before any property changes, with a key naming the property, so the host can take
-  /// one undo snapshot per property being edited rather than one per keystroke.
+  /// Called before a discrete change (a tap, a pick), so the host can take an undo snapshot.
   final ValueChanged<String> onBeforeEdit;
+
+  /// Called before each keystroke, with a key naming the property, so the host can take one
+  /// undo snapshot per run of typing rather than one per keystroke.
+  final ValueChanged<String> onBeforeTyping;
 
   const FieldInspector({super.key, 
     required this.field,
@@ -70,6 +73,7 @@ class FieldInspector extends StatefulWidget {
     required this.onRectChanged,
     required this.sizesOfOtherFields,
     required this.onBeforeEdit,
+    required this.onBeforeTyping,
     required this.allFields,
     required this.onAddOption,
     required this.optionsInGroup,
@@ -777,7 +781,7 @@ class _FieldInspectorState extends State<FieldInspector> {
           border: const OutlineInputBorder(),
         ),
         onChanged: (v) {
-          widget.onBeforeEdit(label);
+          widget.onBeforeTyping(label);
           onChanged(v);
         },
       ),
@@ -795,9 +799,10 @@ class _FieldInspectorState extends State<FieldInspector> {
 
   List<RuleTarget> get _targets => RuleTarget.from(widget.allFields(), widget.field);
 
-  /// Applies a property change, letting the host snapshot it for undo first.
-  void _edit(String property, VoidCallback change) {
-    widget.onBeforeEdit(property);
+  /// Applies a property change, letting the host snapshot it for undo first. [typing] marks
+  /// a keystroke, which the host folds into the previous one.
+  void _edit(String property, VoidCallback change, {bool typing = false}) {
+    typing ? widget.onBeforeTyping(property) : widget.onBeforeEdit(property);
     setState(change);
   }
 }

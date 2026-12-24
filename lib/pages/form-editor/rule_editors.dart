@@ -70,8 +70,9 @@ class ConditionEditor extends StatefulWidget {
   final EditorField field;
   final List<RuleTarget> targets;
 
-  /// Applies a change, letting the host snapshot it for undo first.
-  final void Function(String property, VoidCallback change) onEdit;
+  /// Applies a change, letting the host snapshot it for undo first. `typing` marks a
+  /// keystroke, which the host folds into the previous one.
+  final void Function(String property, VoidCallback change, {bool typing}) onEdit;
 
   const ConditionEditor({
     super.key,
@@ -196,7 +197,8 @@ class _ConditionEditorState extends State<ConditionEditor> {
               controller: _value,
               style: const TextStyle(fontSize: 14),
               decoration: decoration.copyWith(labelText: l.conditionValue),
-              onChanged: (v) => widget.onEdit('conditionValue', () => f.conditionValue = v),
+              onChanged: (v) =>
+                  widget.onEdit('conditionValue', () => f.conditionValue = v, typing: true),
             ),
         ],
       ],
@@ -221,7 +223,7 @@ class _ConditionEditorState extends State<ConditionEditor> {
 class CalculationEditor extends StatelessWidget {
   final EditorField field;
   final List<RuleTarget> targets;
-  final void Function(String property, VoidCallback change) onEdit;
+  final void Function(String property, VoidCallback change, {bool typing}) onEdit;
 
   const CalculationEditor({
     super.key,

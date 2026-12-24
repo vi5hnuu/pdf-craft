@@ -66,7 +66,16 @@ class _FormEditorViewState extends State<FormEditorView>
   final Map<int, Size> _pagePoints = {};
   List<EditorField> get _fields => _pageFields[_currentPage] ??= [];
 
-  String? _selectedId;
+  String? _selectedIdValue;
+  String? get _selectedId => _selectedIdValue;
+
+  /// Changing the selection ends any run of coalesced edits, so typing into a field after
+  /// coming back to it is its own undo step.
+  set _selectedId(String? id) {
+    if (id != _selectedIdValue) _lastUndoKey = null;
+    _selectedIdValue = id;
+  }
+
   int _autoName = 1;
 
   /// Snapshots of the whole layout, newest last.
@@ -489,7 +498,8 @@ class _FormEditorViewState extends State<FormEditorView>
 
   /// Records the current layout so the next change can be undone.
   ///
-  /// Consecutive calls with the same non-null [coalesceKey] keep the first snapshot only.
+  /// Consecutive calls with the same non-null [coalesceKey] keep the first snapshot only. Only
+  /// continuous input (typing, the nudge pad) passes one; a tap is always its own step.
   void _pushUndo({String? coalesceKey}) {
     _scheduleDraftSave();
     if (coalesceKey != null && coalesceKey == _lastUndoKey) return;
@@ -2008,7 +2018,8 @@ class _FormEditorViewState extends State<FormEditorView>
         onRectRedraw?.call();
       },
       sizesOfOtherFields: _sizesOfFieldsOtherThan(f),
-      onBeforeEdit: (property) => _pushUndo(coalesceKey: '${f.id}:$property'),
+      onBeforeEdit: (_) => _pushUndo(),
+      onBeforeTyping: (property) => _pushUndo(coalesceKey: '${f.id}:$property'),
       allFields: () => _pageFields.values.expand((l) => l),
       // The sheet has to close before the new sibling can be dragged into place; the docked
       // panel stays open and simply follows the selection.

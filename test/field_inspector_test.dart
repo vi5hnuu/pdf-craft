@@ -11,7 +11,10 @@ EditorField _field(FieldType type, String name) =>
 
 /// Pumps the inspector for [field] among [others], with [section] expanded when given.
 Future<void> _pump(WidgetTester tester, EditorField field,
-    {List<EditorField> others = const [], String? section}) async {
+    {List<EditorField> others = const [],
+    String? section,
+    ValueChanged<String>? onBeforeEdit,
+    ValueChanged<String>? onBeforeTyping}) async {
   tester.view.physicalSize = const Size(1200, 4000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -24,7 +27,8 @@ Future<void> _pump(WidgetTester tester, EditorField field,
         rectInPoints: const Rect.fromLTWH(10, 10, 100, 20),
         onRectChanged: (_) {},
         sizesOfOtherFields: const {},
-        onBeforeEdit: (_) {},
+        onBeforeEdit: onBeforeEdit ?? (_) {},
+        onBeforeTyping: onBeforeTyping ?? (_) {},
         allFields: () => [field, ...others],
         onAddOption: (_) {},
         optionsInGroup: (_) => 1,
@@ -108,5 +112,16 @@ void main() {
       ..conditionValue = 'x';
     await _pump(tester, f, others: [a, b], section: 'Logic');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('taps are reported as discrete edits and keystrokes as typing', (tester) async {
+    final edits = <String>[];
+    final typed = <String>[];
+    final f = _field(FieldType.text, 'name');
+    await _pump(tester, f, onBeforeEdit: edits.add, onBeforeTyping: typed.add);
+    await tester.tap(find.text('Required'));
+    await tester.enterText(find.widgetWithText(TextField, 'name'), 'full_name');
+    expect(edits, hasLength(1));
+    expect(typed, isNotEmpty);
   });
 }
