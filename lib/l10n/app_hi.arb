@@ -1342,5 +1342,7 @@
   "issueInvalidPattern": "\"{name}\" का पैटर्न सही रेगुलर एक्सप्रेशन नहीं है",
   "fieldGroupName": "समूह",
   "fieldNameInvalid": "बिना बिंदु (.) के नाम लिखें",
-  "fieldPatternInvalid": "सही रेगुलर एक्सप्रेशन नहीं है"
+  "fieldPatternInvalid": "सही रेगुलर एक्सप्रेशन नहीं है",
+  "fieldListOrderHint": "भरने वाला किस क्रम में फ़ील्ड पर जाए, यह खींचकर तय करें।",
+  "fieldListSortByPosition": "पेज पर स्थिति के हिसाब से क्रम दें"
 }

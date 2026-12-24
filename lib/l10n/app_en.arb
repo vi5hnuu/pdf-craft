@@ -2255,5 +2255,9 @@
   "fieldNameInvalid": "Enter a name without dots (.)",
   "@fieldNameInvalid": {},
   "fieldPatternInvalid": "Not a valid regular expression",
-  "@fieldPatternInvalid": {}
+  "@fieldPatternInvalid": {},
+  "fieldListOrderHint": "Drag to set the order a filler moves through the fields.",
+  "@fieldListOrderHint": {},
+  "fieldListSortByPosition": "Order by position on the page",
+  "@fieldListSortByPosition": {}
 }

@@ -333,21 +333,46 @@ class _FormEditorViewState extends State<FormEditorView>
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => FieldListSheet(
-        fields: List<EditorField>.from(_fields),
-        selectedId: _selectedId,
-        groupColor: _groupColor,
-        groupLetter: _groupLetter,
-        onSelect: (f) => setState(() => _selectedId = f.id),
-        onReorder: (oldIndex, newIndex) {
-          _pushUndo();
-          setState(() {
-            final moved = _fields.removeAt(oldIndex);
-            _fields.insert(newIndex, moved);
-          });
-        },
+      // Rebuilt from the live list after each change; a copy taken once snapped rows back
+      // after a drag, and the next drag then moved the wrong field.
+      builder: (_) => StatefulBuilder(
+        builder: (context, setSheet) => FieldListSheet(
+          fields: List<EditorField>.from(_fields),
+          selectedId: _selectedId,
+          groupColor: _groupColor,
+          groupLetter: _groupLetter,
+          onSelect: (f) => setState(() => _selectedId = f.id),
+          onReorder: (oldIndex, newIndex) {
+            _pushUndo();
+            setState(() {
+              final moved = _fields.removeAt(oldIndex);
+              _fields.insert(newIndex, moved);
+            });
+            setSheet(() {});
+          },
+          onSortByPosition: () {
+            _pushUndo();
+            setState(_sortFieldsByPosition);
+            setSheet(() {});
+          },
+        ),
       ),
     );
+  }
+
+  /// Orders this page's fields as they are read: top to bottom, left to right within a row.
+  ///
+  /// List order is the PDF's tab order. Fields whose tops are within half the shorter one's
+  /// height of each other count as one row, so a row of slightly misaligned boxes still reads
+  /// left to right.
+  void _sortFieldsByPosition() {
+    _fields.sort((a, b) {
+      final rowTolerance = math.min(a.rect.height, b.rect.height) / 2;
+      if ((a.rect.top - b.rect.top).abs() > rowTolerance) {
+        return a.rect.top.compareTo(b.rect.top);
+      }
+      return a.rect.left.compareTo(b.rect.left);
+    });
   }
 
   /// Records the current layout so the next change can be undone.
@@ -483,7 +508,13 @@ class _FormEditorViewState extends State<FormEditorView>
   /// label — so a new option is created linked but free, and the author drags it into place.
   void _addOptionToGroup(EditorField source) {
     _pushUndo();
-    final existing = _fields.where((f) => f.group == source.group).length;
+    final siblings = _pageFields.values.expand((l) => l).where((f) => f.group == source.group);
+    // The next number not already taken: counting siblings reused a name after a deletion,
+    // giving two options one PDF name or one on-state.
+    var n = siblings.length + 1;
+    while (siblings.any((f) => f.name == '${source.group}_$n' || f.exportValue == 'option_$n')) {
+      n++;
+    }
     final copy = EditorField(
       type: source.type,
       rect: Rect.fromLTWH(
@@ -492,10 +523,12 @@ class _FormEditorViewState extends State<FormEditorView>
         source.rect.width,
         source.rect.height,
       ),
-      name: '${source.group}_${existing + 1}',
+      name: '${source.group}_$n',
     )
       ..group = source.group
-      ..exportValue = 'option_${existing + 1}'
+      // Only a radio's on-state distinguishes its options; a checkbox keeps the "Yes" every
+      // other checkbox exports, which is what fill tools send when ticking it.
+      ..exportValue = source.type.isGrouped ? 'option_$n' : ''
       // A new option starts unlabelled rather than inheriting the sibling's caption, which
       // would put "Savings" beside every circle in the group.
       ..labelSize = source.labelSize
