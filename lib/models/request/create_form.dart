@@ -13,13 +13,17 @@ class CreateForm {
   final List<Map<String, Object?>> fields;
   final MultipartFile file;
 
-  CreateForm({this.outFileName, required this.fields, required this.file});
+  /// The fields are the document's existing form, edited: the server removes the old ones.
+  final bool replaceExisting;
+
+  CreateForm({this.outFileName, required this.fields, required this.file, this.replaceExisting = false});
 
   Map<String, dynamic> toJson() => {
         'create-form-info': MultipartFile.fromString(
           jsonEncode({
             if (outFileName != null) 'out_file_name': outFileName,
             'fields': fields,
+            if (replaceExisting) 'replace_existing': true,
           }),
           contentType: DioMediaType.parse('application/json'),
         ),

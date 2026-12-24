@@ -44,7 +44,9 @@ class FormDraftStore {
 
   Future<bool> hasDraft(String pdfPath) => _fileFor(pdfPath).exists();
 
-  Future<void> save(String pdfPath, engine.FormSchema schema) async {
+  /// [replacesExisting] records that the layout was loaded from the document's own form, so
+  /// creating it must replace that form rather than add to it.
+  Future<void> save(String pdfPath, engine.FormSchema schema, {bool replacesExisting = false}) async {
     // An empty layout is not worth keeping — and writing one would make the
     // editor offer to "restore" nothing on the next open.
     if (schema.fields.isEmpty) {
@@ -55,6 +57,7 @@ class FormDraftStore {
       'saved_at': DateTime.now().toIso8601String(),
       'source': pdfPath,
       'schema': _codec.encode(schema),
+      if (replacesExisting) 'replaces_existing': true,
     };
     await _fileFor(pdfPath).writeAsString(jsonEncode(payload));
   }
@@ -73,6 +76,18 @@ class FormDraftStore {
     } catch (_) {
       await file.delete();
       return null;
+    }
+  }
+
+  /// Whether the stored layout was loaded from the document's own form.
+  Future<bool> replacesExisting(String pdfPath) async {
+    final file = _fileFor(pdfPath);
+    if (!await file.exists()) return false;
+    try {
+      final payload = jsonDecode(await file.readAsString()) as Map<String, Object?>;
+      return payload['replaces_existing'] == true;
+    } catch (_) {
+      return false;
     }
   }
 

@@ -2434,5 +2434,21 @@
   "fillRemoveSignature": "Remove signature",
   "@fillRemoveSignature": {},
   "flattenFillFirst": "Fill them first to put your answers into the page, or flatten the form as it is.",
-  "@flattenFillFirst": {}
+  "@flattenFillFirst": {},
+  "formExistingDetected": "This PDF already has form fields. Load them to edit, or add new fields alongside them.",
+  "@formExistingDetected": {},
+  "formAddNewFields": "Add new",
+  "@formAddNewFields": {},
+  "formEditExisting": "Edit existing",
+  "@formEditExisting": {},
+  "formNoExistingFields": "No fields could be loaded from this PDF",
+  "@formNoExistingFields": {},
+  "formLoadedExisting": "Loaded {count} fields. Creating will replace the PDF's form with this one.",
+  "@formLoadedExisting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

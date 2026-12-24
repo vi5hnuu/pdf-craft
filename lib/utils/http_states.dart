@@ -67,6 +67,7 @@ class HttpStates{
   static const String pdfToJson="PDF_TO_JSON";
   static const String fillFlatten="FILL_FLATTEN";
   static const String fillFormFields="FILL_FORM_FIELDS";
+  static const String formEditorFields="FORM_EDITOR_FIELDS";
   static const String getBookmarks="GET_BOOKMARKS";
   static const String editBookmarks="EDIT_BOOKMARKS";
   static const String filterImage="FILTER_IMAGE";

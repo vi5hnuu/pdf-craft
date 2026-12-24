@@ -28,6 +28,8 @@ import 'package:pdfx/pdfx.dart';
 import 'package:pdf_craft/theme/app_radius.dart';
 import 'package:pdf_craft/widgets/tool_pane.dart';
 import 'package:pdf_craft/widgets/tool_error_state.dart';
+import 'package:pdf_craft/pages/form-editor/existing_form_import.dart';
+import 'package:pdf_craft/models/request/get_form_fields.dart';
 import 'package:pdf_craft/singletons/notification_service.dart';
 
 
@@ -53,6 +55,12 @@ class _FormEditorViewState extends State<FormEditorView>
 
   /// Set when the document or a page could not be rendered; the spinner used to spin forever.
   bool _pageFailed = false;
+
+  /// The layout is the document's own form loaded for editing, so Create replaces that form.
+  bool _replacesExisting = false;
+
+  /// The document seems to carry a form the author has not loaded; offers to load it.
+  bool _offerImport = false;
 
   final Map<int, List<EditorField>> _pageFields = {};
   final Map<int, Size> _pagePoints = {};
@@ -123,7 +131,7 @@ class _FormEditorViewState extends State<FormEditorView>
     super.initState();
     // Every other screen using this mixin clears its key on entry; without it a previous
     // run's done/error state is still in the bloc and the editor reacts to it on open.
-    resetToolState([HttpStates.createForm]);
+    resetToolState([HttpStates.createForm, HttpStates.formEditorFields]);
     AdsSingleton().dispatch(LoadInterstitialAd());
     _open();
   }
@@ -215,6 +223,12 @@ class _FormEditorViewState extends State<FormEditorView>
       // Only after the first page is measured: restoring needs the page size to
       // be known so fractional rects land in the right place.
       await _restoreDraft();
+      final store = _drafts;
+      if (store != null && _totalFields > 0) {
+        _replacesExisting = await store.replacesExisting(widget.file.path);
+      } else if (await ExistingFormImport.mayHaveForm(widget.file)) {
+        if (mounted) setState(() => _offerImport = true);
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -474,7 +488,39 @@ class _FormEditorViewState extends State<FormEditorView>
 
   void _saveDraft() {
     final store = _drafts;
-    if (store != null) unawaited(store.save(widget.file.path, _toSchema()));
+    if (store != null) {
+      unawaited(store.save(widget.file.path, _toSchema(), replacesExisting: _replacesExisting));
+    }
+  }
+
+  Future<void> _loadExistingFields() async {
+    setState(() => _offerImport = false);
+    final upload = await readForUpload(widget.file);
+    if (upload == null || !mounted) return;
+    runTool((token) => GetFormFieldsEvent(
+          getFormFields: GetFormFields(file: upload),
+          stateKey: HttpStates.formEditorFields,
+          cancelToken: token,
+        ));
+  }
+
+  void _onExistingFields(List raw) {
+    final imported = ExistingFormImport.fromJson(
+        raw.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList());
+    if (imported.isEmpty) {
+      NotificationService.showSnackbar(text: L10n.current.formNoExistingFields, kind: SnackKind.info);
+      return;
+    }
+    _pushUndo();
+    setState(() {
+      imported.forEach((page, fields) => _pageFields.putIfAbsent(page, () => []).addAll(fields));
+      _replacesExisting = true;
+      _autoName = 1 + _highestAutoNameIn(_toSchema());
+    });
+    unawaited(_measureAllPages());
+    NotificationService.showSnackbar(
+        text: L10n.current.formLoadedExisting(imported.values.fold(0, (a, l) => a + l.length)),
+        kind: SnackKind.success);
   }
 
   /// Copies the selected field, offset slightly so the copy is visibly separate.
@@ -788,9 +834,23 @@ class _FormEditorViewState extends State<FormEditorView>
       ),
       body: ToolPane(canvas: true, child: BlocConsumer<PdfBloc, PdfState>(
         buildWhen: (p, c) => p.httpStates[HttpStates.createForm] != c.httpStates[HttpStates.createForm],
-        listenWhen: (p, c) => p.httpStates[HttpStates.createForm] != c.httpStates[HttpStates.createForm],
-        listener: (context, state) => handleToolState(
-            state.httpStates[HttpStates.createForm], successMessage: L10n.current.formCreated),
+        listenWhen: (p, c) =>
+            p.httpStates[HttpStates.createForm] != c.httpStates[HttpStates.createForm] ||
+            p.httpStates[HttpStates.formEditorFields] != c.httpStates[HttpStates.formEditorFields],
+        listener: (context, state) {
+          final existing = state.httpStates[HttpStates.formEditorFields];
+          if (existing?.done == true || existing?.error != null) {
+            final raw = existing?.extras?['fields'];
+            if (existing?.done == true) {
+              _onExistingFields(raw is List ? raw : const []);
+            } else {
+              NotificationService.showSnackbar(text: existing!.error ?? L10n.current.errToolFailed);
+            }
+            resetToolState([HttpStates.formEditorFields]);
+            return;
+          }
+          handleToolState(state.httpStates[HttpStates.createForm], successMessage: L10n.current.formCreated);
+        },
         builder: (context, state) {
           return Stack(children: [
             // The pane's own width, not the window's: the properties panel and the palette both
@@ -806,6 +866,21 @@ class _FormEditorViewState extends State<FormEditorView>
                 });
               }
               final canvas = Column(children: [
+                if (_offerImport)
+                  MaterialBanner(
+                    leading: const Icon(Icons.ballot_outlined),
+                    content: Text(L10n.of(context).formExistingDetected),
+                    actions: [
+                      TextButton(
+                        onPressed: () => setState(() => _offerImport = false),
+                        child: Text(L10n.of(context).formAddNewFields),
+                      ),
+                      FilledButton.tonal(
+                        onPressed: _loadExistingFields,
+                        child: Text(L10n.of(context).formEditExisting),
+                      ),
+                    ],
+                  ),
                 Expanded(
                   child: _loadingPage
                       ? const Center(child: CircularProgressIndicator())
@@ -1925,6 +2000,7 @@ class _FormEditorViewState extends State<FormEditorView>
             outFileName: 'fillable_${widget.file.path.split('/').last.replaceAll('.pdf', '')}',
             fields: specs,
             file: file,
+            replaceExisting: _replacesExisting,
           ),
           cancelToken: cancelToken,
         ));
