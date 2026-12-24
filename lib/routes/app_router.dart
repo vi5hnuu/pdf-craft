@@ -5,6 +5,7 @@
 /// and makes a route easy to find by name.
 library;
 
+import 'package:pdf_craft/pages/autofill_profile_view.dart';
 import 'package:pdf_craft/singletons/app_config_service.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -151,6 +152,7 @@ final Set<String> storageNotRequiredPaths = {
   AppRoutes.onboardingRoute.path,
   AppRoutes.errorRoute.path,
   AppRoutes.creditsRoute.path,
+  AppRoutes.autofillProfileRoute.path,
   AppRoutes.authRoute.path,
   AppRoutes.accountRoute.path,
 };
@@ -248,6 +250,12 @@ final GoRouter appRouter = GoRouter(
           transitionsBuilder: (context, animation, secondaryAnimation, child) =>
               FadeTransition(opacity: animation, child: child),
         ),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        name: AppRoutes.autofillProfileRoute.name,
+        path: AppRoutes.autofillProfileRoute.path,
+        builder: (context, state) => const AutofillProfileView(),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,

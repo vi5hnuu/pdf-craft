@@ -100,6 +100,7 @@ class AppRoutes{
 
   static AppRoute settingsRoute=AppRoute(name: 'setting', path: '/setting');
   static AppRoute creditsRoute=AppRoute(name: 'credits', path: '/credits');
+  static AppRoute autofillProfileRoute=AppRoute(name: 'autofill-profile', path: '/autofill-profile');
   static AppRoute authRoute=AppRoute(name: 'auth', path: '/auth');
   static AppRoute accountRoute=AppRoute(name: 'account', path: '/account');
 

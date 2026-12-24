@@ -253,6 +253,14 @@ class _SettingScreenState extends State<SettingScreen> {
                       ],
                     ),
                   ),
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    leading: const Icon(Icons.badge_outlined),
+                    title: Text(L10n.of(context).profileTitle),
+                    subtitle: Text(L10n.of(context).profileSettingsSub),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => GoRouter.of(context).pushNamed(AppRoutes.autofillProfileRoute.name),
+                  ),
                   // Required by Google's consent rules wherever the consent form was shown.
                   ListenableBuilder(
                     listenable: AdConsentService(),

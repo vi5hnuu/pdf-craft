@@ -1360,5 +1360,17 @@
   "presetPan": "पैन",
   "presetIfsc": "IFSC",
   "presetAadhaar": "आधार",
-  "presetGstin": "GSTIN"
+  "presetGstin": "GSTIN",
+  "profileTitle": "ऑटोफ़िल प्रोफ़ाइल",
+  "profileSettingsSub": "एक टैप में फ़ॉर्म भरने के लिए आपकी जानकारी। सिर्फ़ इसी फ़ोन पर रहती है।",
+  "profileExplainer": "वह जानकारी सहेजें जो आप ज़्यादातर फ़ॉर्म में भरते हैं। PDF फ़ॉर्म भरते समय मिलते-जुलते फ़ील्ड अपने-आप भर जाएँगे। यह एन्क्रिप्ट रहती है और इसी फ़ोन पर रहती है।",
+  "profileSaved": "प्रोफ़ाइल सहेजी गई",
+  "profileFullName": "पूरा नाम",
+  "profileEmail": "ईमेल",
+  "profilePhone": "मोबाइल नंबर",
+  "profileDateOfBirth": "जन्म तिथि",
+  "profileAddress": "पता",
+  "profileCity": "शहर",
+  "profileState": "राज्य",
+  "profilePinCode": "पिन कोड"
 }
