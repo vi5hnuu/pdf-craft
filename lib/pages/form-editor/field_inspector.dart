@@ -302,10 +302,11 @@ class _FieldInspectorState extends State<FieldInspector> {
                     isDense: true,
                     labelText: L10n.of(context).dateFormatLabel,
                     border: const OutlineInputBorder()),
-                items: const [
-                  DropdownMenuItem(value: 'dd/mm/yyyy', child: Text('dd/mm/yyyy')),
-                  DropdownMenuItem(value: 'mm/dd/yyyy', child: Text('mm/dd/yyyy')),
-                  DropdownMenuItem(value: 'yyyy-mm-dd', child: Text('yyyy-mm-dd')),
+                // An imported form can carry any mask ("m/d/yyyy"); it is listed so the
+                // dropdown can show it rather than assert on a value it does not offer.
+                items: [
+                  for (final mask in {..._dateFormats, f.dateFormat})
+                    DropdownMenuItem(value: mask, child: Text(mask)),
                 ],
                 onChanged: (v) => _edit(
                     'dateFormat', () => f.dateFormat = v ?? EditorField.defaultDateFormat),
@@ -502,7 +503,7 @@ class _FieldInspectorState extends State<FieldInspector> {
                     border: const OutlineInputBorder(),
                   ),
                   items: [
-                    for (final d in [0, 1, 2, 3, 4])
+                    for (final d in {0, 1, 2, 3, 4, f.decimalPlaces ?? 0})
                       DropdownMenuItem(value: d, child: Text('$d')),
                   ],
                   onChanged: (v) => _edit('decimalPlaces', () => f.decimalPlaces = v ?? 0),
@@ -605,6 +606,8 @@ class _FieldInspectorState extends State<FieldInspector> {
       ),
     );
   }
+
+  static const _dateFormats = ['dd/mm/yyyy', 'mm/dd/yyyy', 'yyyy-mm-dd'];
 
   /// Converts the field, confirming first when something would be discarded.
   Future<void> _changeType(FieldType to) async {
