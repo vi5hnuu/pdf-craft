@@ -87,14 +87,46 @@ class _BookmarksEditorViewState extends State<BookmarksEditorView>
           ),
         ],
       ),
-      body: ToolPane(child: BlocConsumer<PdfBloc, PdfState>(
-        listenWhen: (p, c) {
-          final getChanged =
-              p.httpStates[HttpStates.getBookmarks] != c.httpStates[HttpStates.getBookmarks];
-          final editChanged =
-              p.httpStates[HttpStates.editBookmarks] != c.httpStates[HttpStates.editBookmarks];
-          return getChanged || editChanged;
+      // One listener per request. A single listener for both re-ran the save branch whenever the
+      // reload after a save changed state, so saving looped (ad, snackbar, reload, again), and an
+      // edit error re-ran the load branch, replacing unsaved edits with the server's copy.
+      body: ToolPane(child: BlocListener<PdfBloc, PdfState>(
+        listenWhen: (p, c) =>
+            p.httpStates[HttpStates.editBookmarks] != c.httpStates[HttpStates.editBookmarks],
+        listener: (context, state) {
+          final editState = state.httpStates[HttpStates.editBookmarks];
+          if (editState?.done == true) {
+            resetToolState([HttpStates.editBookmarks]);
+            AdsSingleton().dispatch(ShowInterstitialAd());
+            final saved = editState?.extras?['savedFile'];
+            if (saved is! File) {
+              onToolSuccess(L10n.current.bookmarksSaved);
+              return;
+            }
+            // Keep editing the saved output and re-load so the user sees the
+            // persisted outline instead of being thrown into the plain viewer.
+            setState(() => _file = saved);
+            _loadBookmarks();
+            NotificationService.showSnackbar(
+              text: L10n.current.bookmarksSaved,
+              kind: SnackKind.success,
+              action: SnackBarAction(
+                label: L10n.current.viewPdf,
+                textColor: Colors.white,
+                onPressed: () => GoRouter.of(context).pushNamed(
+                  AppRoutes.pdfFilePreviewRoute.name,
+                  pathParameters: {'pdfFilePath': saved.path},
+                ),
+              ),
+            );
+          } else if (editState?.error != null) {
+            resetToolState([HttpStates.editBookmarks]);
+            NotificationService.showSnackbar(text: editState!.error!, kind: SnackKind.error);
+          }
         },
+        child: BlocConsumer<PdfBloc, PdfState>(
+        listenWhen: (p, c) =>
+            p.httpStates[HttpStates.getBookmarks] != c.httpStates[HttpStates.getBookmarks],
         buildWhen: (p, c) {
           final getChanged =
               p.httpStates[HttpStates.getBookmarks] != c.httpStates[HttpStates.getBookmarks];
@@ -110,6 +142,7 @@ class _BookmarksEditorViewState extends State<BookmarksEditorView>
               setState(() {
                 _bookmarks = _flattenBookmarks(raw, 0);
                 _loadedOnce = true;
+                _loadError = null;
               });
             }
           } else if (getState?.error != null) {
@@ -119,33 +152,6 @@ class _BookmarksEditorViewState extends State<BookmarksEditorView>
               _loadedOnce = true;
               _loadError = getState?.error;
             });
-          }
-
-          final editState = state.httpStates[HttpStates.editBookmarks];
-          if (editState?.done == true) {
-            AdsSingleton().dispatch(ShowInterstitialAd());
-            onToolSuccess(L10n.current.bookmarksSaved);
-            final saved = editState?.extras?['savedFile'];
-            if (saved is File) {
-              // Keep editing the saved output and re-load so the user sees the
-              // persisted outline instead of being thrown into the plain viewer.
-              setState(() => _file = saved);
-              _loadBookmarks();
-              NotificationService.showSnackbar(
-                text: L10n.current.bookmarksSaved,
-                kind: SnackKind.success,
-                action: SnackBarAction(
-                  label: L10n.current.viewPdf,
-                  textColor: Colors.white,
-                  onPressed: () => GoRouter.of(context).pushNamed(
-                    AppRoutes.pdfFilePreviewRoute.name,
-                    pathParameters: {'pdfFilePath': saved.path},
-                  ),
-                ),
-              );
-            }
-          } else if (editState?.error != null) {
-            NotificationService.showSnackbar(text: editState!.error!, kind: SnackKind.error);
           }
         },
         builder: (context, state) {
@@ -168,7 +174,7 @@ class _BookmarksEditorViewState extends State<BookmarksEditorView>
             processingOverlay(editState, label: L10n.of(context).procWorking),
           ]);
         },
-      )),
+      ))),
     );
   }
 
