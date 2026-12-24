@@ -16,8 +16,8 @@ import 'package:pdf_craft/utils/tool_view_mixin.dart';
 import 'package:pdf_craft/utils/http_states.dart';
 import 'package:pdf_craft/widgets/tool_pane.dart';
 
-/// Flatten PDF. If the PDF already has fillable form fields, they're listed so
-/// the user can fill them and flatten in one step; otherwise it's a plain flatten.
+/// Flatten PDF. A PDF with fillable fields is offered the Fill PDF Form tool first, since
+/// flattening an unfilled form bakes in empty boxes; otherwise it's a plain flatten.
 class FlattenPdfView extends StatefulWidget {
   final File file;
   const FlattenPdfView({super.key, required this.file});
@@ -69,13 +69,10 @@ class _FlattenPdfViewState extends State<FlattenPdfView>
             setState(() => _fields = []); // fall back to plain flatten
           }
 
-          // Navigate on either flatten path completing. Each key is cleared once handled, so a
-          // finished run cannot announce itself again when the other path later completes.
-          for (final key in [HttpStates.flattenPdf]) {
-            final fs = state.httpStates[key];
-            if (fs?.done != true && fs?.error == null) continue;
+          final fs = state.httpStates[HttpStates.flattenPdf];
+          if (fs?.done == true || fs?.error != null) {
             handleToolState(fs, successMessage: L10n.current.toolDone);
-            resetToolState([key]);
+            resetToolState([HttpStates.flattenPdf]);
           }
         },
         builder: (context, state) {

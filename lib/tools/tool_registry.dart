@@ -308,8 +308,7 @@ class ToolRegistry {
     'fill-form': 'create-form',
     'fill-pdf': 'fill-flatten',
     'redact': 'redact-pdf',
-    // FlattenPdfView dispatches FlattenPdfEvent (and FillFlattenEvent when the PDF has a
-    // form), both priced; it was showing as free.
+    // FlattenPdfView dispatches FlattenPdfEvent, which is priced; it was showing as free.
     'flatten': 'flatten-pdf',
     // AnnotatePdfView applies the annotation layer through the stamp endpoint.
     'annotate': 'annotate-pdf', // its own endpoint now; priced the same as the stamp it used to use
