@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
+import 'package:pdf_craft/models/fillable_field.dart';
 import 'package:pdf_craft/services/forms/autofill_profile.dart';
 import 'package:pdf_craft/singletons/notification_service.dart';
 import 'package:pdf_craft/theme/app_spacing.dart';
@@ -41,19 +42,59 @@ class _AutofillProfileViewState extends State<AutofillProfileView> {
   }
 
   Future<void> _save() async {
-    await AutofillProfile().save({for (final e in _controllers.entries) e.key: e.value.text});
+    final saved =
+        await AutofillProfile().save({for (final e in _controllers.entries) e.key: e.value.text});
     if (!mounted) return;
-    NotificationService.showSnackbar(text: L10n.of(context).profileSaved, kind: SnackKind.success);
+    final l = L10n.of(context);
+    if (!saved) {
+      NotificationService.showSnackbar(text: l.profileSaveFailed, kind: SnackKind.error);
+      return;
+    }
+    NotificationService.showSnackbar(text: l.profileSaved, kind: SnackKind.success);
     Navigator.of(context).maybePop();
   }
 
   Future<void> _clear() async {
-    await AutofillProfile().clear();
+    final l = L10n.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.profileClearTitle),
+        content: Text(l.profileClearBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.clear)),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    if (!await AutofillProfile().clear()) {
+      if (mounted) NotificationService.showSnackbar(text: l.profileSaveFailed, kind: SnackKind.error);
+      return;
+    }
     for (final c in _controllers.values) {
       c.clear();
     }
     if (mounted) setState(() {});
   }
+
+  /// Birth date from a picker, stored as dd/mm/yyyy: free text in any other shape could never be
+  /// put into a form's date field.
+  Future<void> _pickBirthDate() async {
+    final controller = _controllers[ProfileField.dateOfBirth]!;
+    final now = DateTime.now();
+    final current = DateMask.parse(controller.text, _dateMask);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current ?? DateTime(now.year - 25),
+      firstDate: DateTime(1900),
+      lastDate: now,
+      initialEntryMode: DatePickerEntryMode.input,
+    );
+    if (picked != null) controller.text = DateMask.format(picked, _dateMask);
+  }
+
+  static const _dateMask = 'dd/mm/yyyy';
 
   String _label(AppLocalizations l, ProfileField f) => switch (f) {
         ProfileField.fullName => l.profileFullName,
@@ -111,6 +152,8 @@ class _AutofillProfileViewState extends State<AutofillProfileView> {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: TextField(
                         controller: _controllers[f],
+                        readOnly: f == ProfileField.dateOfBirth,
+                        onTap: f == ProfileField.dateOfBirth ? _pickBirthDate : null,
                         keyboardType: _keyboard(f),
                         autofillHints: _autofillHints(f),
                         textInputAction: f == ProfileField.values.last
@@ -120,7 +163,10 @@ class _AutofillProfileViewState extends State<AutofillProfileView> {
                         minLines: 1,
                         decoration: InputDecoration(
                           labelText: _label(l, f),
-                          hintText: f == ProfileField.dateOfBirth ? 'dd/mm/yyyy' : null,
+                          hintText: f == ProfileField.dateOfBirth ? _dateMask : null,
+                          suffixIcon: f == ProfileField.dateOfBirth
+                              ? const Icon(Icons.calendar_today_outlined)
+                              : null,
                           border: const OutlineInputBorder(),
                         ),
                       ),
