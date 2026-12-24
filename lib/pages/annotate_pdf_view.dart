@@ -23,7 +23,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf_craft/theme/app_semantic_colors.dart';
@@ -32,16 +31,13 @@ import 'package:go_router/go_router.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
 import 'package:pdf_craft/l10n/tool_strings.dart';
 import 'package:pdf_craft/models/request/annotate_pdf.dart';
-import 'package:pdf_craft/models/request/stamp_pdf.dart';
 import 'package:pdf_craft/pages/annotate/annotation.dart';
 import 'package:pdf_craft/pages/annotate/annotation_painter.dart';
 import 'package:pdf_craft/pages/annotate/signature_sheet.dart';
 import 'package:pdf_craft/widgets/ink/ink_painting.dart';
 import 'package:pdf_craft/widgets/text_prompt.dart';
 import 'package:pdf_craft/routes.dart';
-import 'package:pdf_craft/services/apis/pdf_service.dart';
 import 'package:pdf_craft/singletons/ads_singleton.dart';
-import 'package:pdf_craft/singletons/file_store.dart';
 import 'package:pdf_craft/singletons/notification_service.dart';
 import 'package:pdf_craft/state/pdf-state/pdf_bloc.dart';
 import 'package:pdf_craft/theme/app_radius.dart';
@@ -107,7 +103,6 @@ class _AnnotatePdfViewState extends State<AnnotatePdfView> with ToolResultHandle
   Offset? _shapeStart;
 
   final Map<String, ui.Image> _images = {};
-  bool _saving = false;
 
   /// See [AnnotatePdf.flatten]. Off by default, but surfaced right next to Export because the
   /// consequence is immediate and visible: leave it off and the marks will not show in this app's
@@ -476,48 +471,6 @@ class _AnnotatePdfViewState extends State<AnnotatePdfView> with ToolResultHandle
         ));
   }
 
-  /// Stamps the image marks onto [base], one call each.
-  ///
-  /// Images stay raster — there is no markup annotation that means "this bitmap" — so they go
-  /// through the stamp endpoint after the annotations are written. Usually there are none, or one
-  /// signature; the annotations themselves all travelled in a single request.
-  Future<File> _stampImages(File base) async {
-    final images = _annotations.whereType<ImageAnnotation>().toList();
-    if (images.isEmpty) return base;
-
-    var input = base;
-    for (final img in images) {
-      final dir = await Directory.systemTemp.createTemp('annimg');
-      final tmp = File('${dir.path}/${img.id}.png');
-      await tmp.writeAsBytes(img.bytes);
-
-      final resp = await PdfService().stampPdf(
-        stampPdf: StampPdf(
-          outFileName: input.path.split('/').last.replaceAll(RegExp(r'\.pdf$'), ''),
-          opacity: img.opacity,
-          fromPage: img.page,
-          toPage: img.page,
-          xFrac: img.bounds.left,
-          yFrac: img.bounds.top,
-          widthFrac: img.bounds.width,
-          heightFrac: img.bounds.height,
-          file: await MultipartFile.fromFile(input.path),
-          stamp:
-              await MultipartFile.fromFile(tmp.path, contentType: DioMediaType.parse('image/png')),
-        ),
-      );
-      final data = resp.data;
-      if (data != null) {
-        final out = File(input.path);
-        await out.writeAsBytes(data);
-        input = out;
-      }
-      await dir.delete(recursive: true);
-    }
-    FileStore().changed();
-    return input;
-  }
-
   // ── Build ─────────────────────────────────────────────────────────────────
 
   @override
@@ -592,15 +545,14 @@ class _AnnotatePdfViewState extends State<AnnotatePdfView> with ToolResultHandle
           handleToolState(
             s,
             successMessage: L10n.current.annotateSaved,
-            // The saved PDF still needs its image marks stamped on before it is shown, so this
-            // screen does the navigation — which is why the snackbar must not also offer it.
-            onDone: (saved) => unawaited(_finish(saved)),
+            // This screen opens the result itself, so the snackbar must not also offer it.
+            onDone: _finish,
             offerNextTool: false,
           );
           resetToolState([HttpStates.annotatePdf]);
         },
         builder: (context, state) {
-          final busy = _saving || state.httpStates[HttpStates.annotatePdf]?.loading == true;
+          final busy = state.httpStates[HttpStates.annotatePdf]?.loading == true;
           return Stack(children: [
             Column(children: [
               Expanded(
@@ -620,24 +572,12 @@ class _AnnotatePdfViewState extends State<AnnotatePdfView> with ToolResultHandle
     );
   }
 
-  Future<void> _finish(File saved) async {
-    setState(() => _saving = true);
-    try {
-      final withImages = await _stampImages(saved);
-      if (!mounted) return;
-      GoRouter.of(context).pushNamed(
-        AppRoutes.pdfFilePreviewRoute.name,
-        pathParameters: {'pdfFilePath': withImages.path},
-        queryParameters: const {'from': 'tool'},
-      );
-    } catch (e) {
-      if (mounted) {
-        NotificationService.showSnackbar(
-            text: L10n.current.saveFailedWith('$e'), kind: SnackKind.error);
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+  void _finish(File saved) {
+    GoRouter.of(context).pushNamed(
+      AppRoutes.pdfFilePreviewRoute.name,
+      pathParameters: {'pdfFilePath': saved.path},
+      queryParameters: const {'from': 'tool'},
+    );
   }
 
   // ── Canvas ────────────────────────────────────────────────────────────────

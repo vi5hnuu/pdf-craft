@@ -32,11 +32,8 @@ class AnnotatePdf {
           jsonEncode({
             'out_file_name': outFileName,
             'flatten': flatten,
-            // Images are not PDF annotations — they go through the stamp endpoint afterwards.
-            'annotations': [
-              for (final a in annotations)
-                if (a.isPdfAnnotation) a.toWire(),
-            ],
+            // Image marks travel here too, with their bytes; the server draws them into the page.
+            'annotations': [for (final a in annotations) a.toWire()],
           }),
           contentType: DioMediaType.parse('application/json'),
         ),

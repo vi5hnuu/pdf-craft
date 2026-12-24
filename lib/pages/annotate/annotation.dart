@@ -15,6 +15,7 @@
 /// Mirrors `EditorField` in the form editor, which solved the same problem.
 library;
 
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
@@ -458,11 +459,11 @@ class ImageAnnotation extends Annotation {
   @override
   set bounds(Rect value) => _bounds = value;
 
-  /// Never sent as JSON — the stamp endpoint takes the bytes as a multipart part.
   @override
   Map<String, dynamic> toWire() => {
         ..._base(),
         'rect': [_bounds.left, _bounds.top, _bounds.width, _bounds.height],
+        'image': base64Encode(bytes),
       };
 
   @override
