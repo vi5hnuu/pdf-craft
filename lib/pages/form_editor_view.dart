@@ -573,16 +573,15 @@ class _FormEditorViewState extends State<FormEditorView>
             if (!(_pageFields[e.key] ?? const []).any((p) => p.rect.overlaps(f.rect))) f,
         ],
     };
-    _avoidNameClashes(accepted.values.expand((l) => l));
-    var added = 0;
-    _pushUndo();
-    setState(() {
-      accepted.forEach((page, fields) {
-        _pageFields.putIfAbsent(page, () => []).addAll(fields);
-        added += fields.length;
+    final added = accepted.values.fold(0, (n, l) => n + l.length);
+    if (added > 0) {
+      _avoidNameClashes(accepted.values.expand((l) => l));
+      _pushUndo();
+      setState(() {
+        accepted.forEach((page, fields) => _pageFields.putIfAbsent(page, () => []).addAll(fields));
       });
-    });
-    unawaited(_measureAllPagesQuietly());
+      unawaited(_measureAllPagesQuietly());
+    }
     NotificationService.showSnackbar(
       text: added == 0 ? L10n.current.formDetectNone : L10n.current.formDetected(added),
       kind: added == 0 ? SnackKind.info : SnackKind.success,
