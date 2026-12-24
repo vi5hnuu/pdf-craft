@@ -124,4 +124,16 @@ void main() {
     expect(edits, hasLength(1));
     expect(typed, isNotEmpty);
   });
+
+  testWidgets('turning a validation preset off removes the length it set', (tester) async {
+    final f = _field(FieldType.text, 'pin');
+    await _pump(tester, f, section: 'Rules');
+    await tester.tap(find.text('PIN code'));
+    await tester.pump();
+    expect(f.maxLength, engine.ValidationPreset.pinCode.maxLength);
+    await tester.tap(find.text('PIN code'));
+    await tester.pump();
+    expect(f.maxLength, 0);
+    expect(f.validationPattern, isEmpty);
+  });
 }

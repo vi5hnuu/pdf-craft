@@ -547,9 +547,10 @@ class _FieldInspectorState extends State<FieldInspector> {
                   onSelected: (on) => _edit('preset', () {
                     f.validationPattern = on ? preset.pattern : '';
                     _pattern.text = f.validationPattern;
-                    if (on) {
-                      f.maxLength = preset.maxLength;
-                      _maxLength.text = '${preset.maxLength}';
+                    // Off takes back the cap the preset set, but not one the author changed.
+                    if (on || f.maxLength == preset.maxLength) {
+                      f.maxLength = on ? preset.maxLength : 0;
+                      _maxLength.text = on ? '${preset.maxLength}' : '';
                     }
                   }),
                 ),
