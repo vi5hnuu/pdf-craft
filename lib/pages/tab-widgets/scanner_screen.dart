@@ -361,7 +361,7 @@ class _ScannerScreenState extends State<ScannerScreen>
         files: images,
         proceed: (_) async {
           final parts = await readAllForUpload(images);
-          if (parts == null) return;
+          if (parts == null || !mounted) return;
           runTool((cancelToken) => ImageToPdfEvent(
                 imageToPdf: ImageToPdf(outFileName: fileName, files: parts),
                 stateKey: HttpStates.scanToPdf,

@@ -157,7 +157,7 @@ class _ReplacePagesViewState extends State<ReplacePagesView>
 
   Future<void> _onReplace() async {
     final base = await readForUpload(_base);
-    if (base == null) return;
+    if (base == null || !mounted) return;
     final repl = await readForUpload(_replacement);
     if (repl == null) return;
     if (!mounted) return;

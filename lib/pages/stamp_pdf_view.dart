@@ -284,7 +284,7 @@ class _StampPdfViewState extends State<StampPdfView>
     final range = resolvePageRange(
         from: _fromPageC.text, to: _toPageC.text, pageCount: _pageCount);
     final documentUpload = await readForUpload(widget.file);
-    if (documentUpload == null) return;
+    if (documentUpload == null || !mounted) return;
     final stampUpload = await readForUpload(_stampFile!);
     if (stampUpload == null) return;
     if (!mounted) return;

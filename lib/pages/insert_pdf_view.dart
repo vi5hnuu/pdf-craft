@@ -154,7 +154,7 @@ class _InsertPdfViewState extends State<InsertPdfView>
 
   Future<void> _onInsert() async {
     final base = await readForUpload(_base);
-    if (base == null) return;
+    if (base == null || !mounted) return;
     final insert = await readForUpload(_insert);
     if (insert == null) return;
     if (!mounted) return;

@@ -107,7 +107,7 @@ class _CompressPdfViewState extends State<CompressPdfView>
 
   void _onCompress() async {
     final file = await readForUpload(widget.file);
-    if (file == null) return;
+    if (file == null || !mounted) return;
     runTool((cancelToken) => CompressPdfEvent(
       compressPdf: CompressPdf(
         outFileName: _outFileNameC.text.isNotEmpty ? _outFileNameC.text : 'compressed_file',

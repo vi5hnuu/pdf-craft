@@ -104,7 +104,7 @@ class _RepairPdfViewState extends State<RepairPdfView>
 
   void _onRepair() async {
     final file = await readForUpload(widget.file);
-    if (file == null) return;
+    if (file == null || !mounted) return;
     runTool((cancelToken) => RepairPdfEvent(
       repairPdf: RepairPdf(
         outFileName: _outFileNameC.text.isNotEmpty ? _outFileNameC.text : null,

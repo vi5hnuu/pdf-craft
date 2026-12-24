@@ -109,7 +109,7 @@ class _ExtractTextViewState extends State<ExtractTextView>
 
   void _onExtract() async {
     final file = await readForUpload(widget.file);
-    if (file == null) return;
+    if (file == null || !mounted) return;
     runTool((cancelToken) => ExtractTextEvent(
       extractText: ExtractText(
         outFileName: _outFileNameC.text.isNotEmpty ? _outFileNameC.text : 'extracted_text',

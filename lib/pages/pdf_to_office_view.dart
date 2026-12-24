@@ -134,7 +134,7 @@ class _PdfToOfficeViewState extends State<PdfToOfficeView>
   void _onConvert() async {
     final name = _outFileNameC.text.trim().isEmpty ? _defaultName : _outFileNameC.text.trim();
     final file = await readForUpload(widget.file);
-    if (file == null) return;
+    if (file == null || !mounted) return;
     runTool((cancelToken) => PdfToOfficeEvent(
       pdfToOffice: PdfToOffice(
         outFileName: name,

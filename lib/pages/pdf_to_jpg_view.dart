@@ -223,7 +223,7 @@ class _PdfToJpgViewState extends State<PdfToJpgView>
   void _onPdfToJpf() async {
     if (_formKey.currentState?.validate() != true) return;
     final file = await readForUpload(widget.file);
-    if (file == null) return;
+    if (file == null || !mounted) return;
     runTool((cancelToken) => PdfToJpgEvent(pdfToJpg: PdfToJpg(file: file, meta: PdfToJpgMeta(outFileName: outFileNameC.text.isEmpty ? "pdfToJpg_file" : outFileNameC.text, quality: Quality.fromDpi(qualityDpi), single: isSingle, direction: isSingle ?  Direction.fromJson(direction!) : null, imageGap: isSingle ? int.tryParse(gapController.value.text) ?? 0 : null, pages: _pages.toList()..sort())), cancelToken: cancelToken));
   }
 

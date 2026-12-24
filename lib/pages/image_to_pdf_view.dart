@@ -189,7 +189,7 @@ class _ImageToPdfViewState extends State<ImageToPdfView>
 
   void _onConvertToPdf() async {
     final files = await readAllForUpload(widget.files);
-    if (files == null) return;
+    if (files == null || !mounted) return;
     runTool((cancelToken) => ImageToPdfEvent(
         imageToPdf: ImageToPdf(
           outFileName: outFileNameC.text.isEmpty ? "imageToPdf_file" : outFileNameC.text,

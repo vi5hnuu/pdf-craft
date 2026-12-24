@@ -120,7 +120,7 @@ class _MergePdfViewState extends State<MergePdfView>
 
   void _startMerge() async {
     final files = await readAllForUpload(widget.files);
-    if (files == null) return;
+    if (files == null || !mounted) return;
     runTool((cancelToken) => MergePdfEvent(mergePdf: MergePdf(outFileName: outFileNameC.text.isEmpty ? "merged_file" : outFileNameC.text, files: files), cancelToken: cancelToken));
   }
 }
