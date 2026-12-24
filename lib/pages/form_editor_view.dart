@@ -100,6 +100,19 @@ class _FormEditorViewState extends State<FormEditorView>
   /// with the aids on, check the result with them off, without leaving the screen.
   bool _previewMode = false;
 
+  /// Unsnapped position of the field being dragged, so snapping does not make it sticky:
+  /// each update moves this, and the field is placed at its snapped version.
+  Rect? _dragRaw;
+  Offset? _lastLongPress;
+
+  /// Alignment lines shown while a dragged field is snapped to them, in page fractions.
+  List<double> _guideXs = const [];
+  List<double> _guideYs = const [];
+
+  /// Snap distance and tap slop, in logical pixels on screen.
+  static const double _snapPx = 6;
+  static const double _tapSlopPx = 12;
+
   @override
   void initState() {
     super.initState();
@@ -980,6 +993,27 @@ class _FormEditorViewState extends State<FormEditorView>
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTapUp: (d) => _selectAt(d.localPosition, dispW, dispH),
+                    // A plain drag pans the page, so press-and-hold picks up any field and moves
+                    // it without selecting it first.
+                    onLongPressStart: (d) {
+                      final hit = _fieldAt(d.localPosition, dispW, dispH);
+                      if (hit == null) return;
+                      setState(() => _selectedId = hit.id);
+                      _lastLongPress = d.localPosition;
+                      _startDrag(hit);
+                    },
+                    onLongPressMoveUpdate: (d) {
+                      final f = _selected;
+                      final last = _lastLongPress;
+                      if (f == null || last == null || _dragRaw == null) return;
+                      final delta = d.localPosition - last;
+                      _lastLongPress = d.localPosition;
+                      _dragBy(f, Offset(delta.dx / dispW, delta.dy / dispH));
+                    },
+                    onLongPressEnd: (_) {
+                      _lastLongPress = null;
+                      _endDrag();
+                    },
                     child: Stack(clipBehavior: Clip.none, children: [
                       if (_pageImage != null)
                         Positioned.fill(child: Image.memory(_pageImage!.bytes, fit: BoxFit.fill)),
@@ -989,6 +1023,7 @@ class _FormEditorViewState extends State<FormEditorView>
                       if (!_previewMode)
                         ..._groupOrder.map((g) => _groupOutline(g, dispW, dispH, theme)),
                       ..._fields.map((f) => _fieldVisual(f, dispW, dispH, theme)),
+                      ..._guides(dispW, dispH, theme),
                     ]),
                   ),
                 ),
@@ -1009,14 +1044,103 @@ class _FormEditorViewState extends State<FormEditorView>
   }
 
   void _selectAt(Offset local, double dispW, double dispH) {
+    final hit = _fieldAt(local, dispW, dispH);
+    setState(() => _selectedId = hit?.id);
+  }
+
+  /// The field under a point on the canvas (scene coordinates), topmost first.
+  ///
+  /// Falls back to the nearest field within a finger's slop: at fit scale a 12pt checkbox is
+  /// about 11 pixels wide, so an exact hit test missed most taps aimed at one.
+  EditorField? _fieldAt(Offset local, double dispW, double dispH) {
     final p = Offset(local.dx / dispW, local.dy / dispH);
     for (final f in _fields.reversed) {
-      if (f.rect.contains(p)) {
-        setState(() => _selectedId = f.id);
-        return;
+      if (f.rect.contains(p)) return f;
+    }
+    final slop = _tapSlopPx / _tc.value.getMaxScaleOnAxis();
+    EditorField? nearest;
+    var best = double.infinity;
+    for (final f in _fields.reversed) {
+      final r = Rect.fromLTRB(f.rect.left * dispW, f.rect.top * dispH, f.rect.right * dispW,
+          f.rect.bottom * dispH);
+      final dx = math.max(0.0, math.max(r.left - local.dx, local.dx - r.right));
+      final dy = math.max(0.0, math.max(r.top - local.dy, local.dy - r.bottom));
+      final d = math.sqrt(dx * dx + dy * dy);
+      if (d <= slop && d < best) {
+        best = d;
+        nearest = f;
       }
     }
-    setState(() => _selectedId = null);
+    return nearest;
+  }
+
+  void _startDrag(EditorField f) {
+    _pushUndo();
+    _dragRaw = f.rect;
+  }
+
+  void _endDrag() => setState(() {
+        _dragRaw = null;
+        _dragReadout = null;
+        _guideXs = const [];
+        _guideYs = const [];
+      });
+
+  /// Moves [f] by [delta] page fractions, snapping its edges and centre to other fields on the
+  /// page and to the page centre when they come within [_snapPx] on screen.
+  void _dragBy(EditorField f, Offset delta) {
+    final raw = (_dragRaw ?? f.rect).shift(delta);
+    _dragRaw = raw;
+    final canvas = _canvasSize;
+    final scale = _tc.value.getMaxScaleOnAxis();
+    final tolX = canvas == null ? 0.0 : _snapPx / scale / canvas.width;
+    final tolY = canvas == null ? 0.0 : _snapPx / scale / canvas.height;
+    final others = _fields.where((o) => o.id != f.id).map((o) => o.rect);
+    final xs = [0.5, for (final o in others) ...[o.left, o.center.dx, o.right]];
+    final ys = [0.5, for (final o in others) ...[o.top, o.center.dy, o.bottom]];
+
+    (double, double?) snap(List<double> edges, List<double> targets, double tol) {
+      double? bestShift;
+      double? line;
+      for (final e in edges) {
+        for (final t in targets) {
+          final shift = t - e;
+          if (shift.abs() <= tol && (bestShift == null || shift.abs() < bestShift.abs())) {
+            bestShift = shift;
+            line = t;
+          }
+        }
+      }
+      return (bestShift ?? 0, line);
+    }
+
+    final (sx, gx) = snap([raw.left, raw.center.dx, raw.right], xs, tolX);
+    final (sy, gy) = snap([raw.top, raw.center.dy, raw.bottom], ys, tolY);
+    setState(() {
+      f.rect = Rect.fromLTWH(
+        (raw.left + sx).clamp(0.0, 1 - raw.width),
+        (raw.top + sy).clamp(0.0, 1 - raw.height),
+        raw.width,
+        raw.height,
+      );
+      _guideXs = gx == null ? const [] : [gx];
+      _guideYs = gy == null ? const [] : [gy];
+      _dragReadout = _positionLabel(f);
+    });
+  }
+
+  /// Snap guides, drawn in scene coordinates so they track zoom.
+  List<Widget> _guides(double dispW, double dispH, ThemeData theme) {
+    final color = theme.colorScheme.tertiary;
+    final thickness = 1 / _tc.value.getMaxScaleOnAxis();
+    return [
+      for (final x in _guideXs)
+        Positioned(left: x * dispW - thickness / 2, top: 0, bottom: 0, width: thickness,
+            child: ColoredBox(color: color)),
+      for (final y in _guideYs)
+        Positioned(top: y * dispH - thickness / 2, left: 0, right: 0, height: thickness,
+            child: ColoredBox(color: color)),
+    ];
   }
 
   /// Distinct colours for grouped fields.
@@ -1158,6 +1282,12 @@ class _FormEditorViewState extends State<FormEditorView>
                   type: f.type,
                   checked: f.checked,
                   pxPerPoint: pxPerPoint,
+                  appearance: f.appearance,
+                  text: f.type == FieldType.pushbutton
+                      ? (f.caption.isNotEmpty ? f.caption : f.label)
+                      : f.value,
+                  fontSize: f.fontSize,
+                  alignment: f.alignment,
                 ),
               ),
             ),
@@ -1338,16 +1468,8 @@ class _FormEditorViewState extends State<FormEditorView>
     final h = f.rect.height * dispH * scale;
     final primary = theme.colorScheme.primary;
 
-    void move(Offset screenDelta) {
-      final dxFrac = (screenDelta.dx / scale) / dispW;
-      final dyFrac = (screenDelta.dy / scale) / dispH;
-      setState(() {
-        final nl = (f.rect.left + dxFrac).clamp(0.0, 1 - f.rect.width);
-        final nt = (f.rect.top + dyFrac).clamp(0.0, 1 - f.rect.height);
-        f.rect = Rect.fromLTWH(nl, nt, f.rect.width, f.rect.height);
-        _dragReadout = _positionLabel(f);
-      });
-    }
+    void move(Offset screenDelta) =>
+        _dragBy(f, Offset(screenDelta.dx / scale / dispW, screenDelta.dy / scale / dispH));
 
     void resize(Offset screenDelta) {
       final dwFrac = (screenDelta.dx / scale) / dispW;
@@ -1441,9 +1563,9 @@ class _FormEditorViewState extends State<FormEditorView>
         height: h,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onPanStart: (_) => _pushUndo(),
+          onPanStart: (_) => _startDrag(f),
           onPanUpdate: (d) => move(d.delta),
-          onPanEnd: (_) => setState(() => _dragReadout = null),
+          onPanEnd: (_) => _endDrag(),
           onTap: () => _showProperties(f),
           child: const SizedBox.expand(),
         ),

@@ -14,6 +14,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:form_engine/form_engine.dart' as engine;
 import 'package:pdf_craft/pages/form-editor/form_field_type.dart';
 
 /// Colours the backend writes into the widget's appearance characteristics (`/MK`).
@@ -38,11 +39,36 @@ class FieldAppearancePainter extends CustomPainter {
   /// logical pixel wide. Without this the preview lies about line weight at every zoom level.
   final double pxPerPoint;
 
+  /// Author-chosen colours and border; defaults reproduce the backend's own styling.
+  final engine.FieldAppearance appearance;
+
+  /// What the field shows when the form opens: the default value, or a button's caption.
+  final String text;
+
+  /// Point size for [text]; 0 is auto, as in the PDF.
+  final double fontSize;
+
+  final engine.TextAlignment alignment;
+
   const FieldAppearancePainter({
     required this.type,
     required this.checked,
     required this.pxPerPoint,
+    this.appearance = const engine.FieldAppearance(),
+    this.text = '',
+    this.fontSize = 0,
+    this.alignment = engine.TextAlignment.left,
   });
+
+  static Color? _hex(String? hex) {
+    if (hex == null || !hex.startsWith('#') || hex.length != 7) return null;
+    final v = int.tryParse(hex.substring(1), radix: 16);
+    return v == null ? null : Color(0xFF000000 | v);
+  }
+
+  Color? get _fill => appearance.backgroundColor == engine.FieldAppearance.transparent
+      ? null
+      : _hex(appearance.backgroundColor) ?? _PdfColors.background;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -56,34 +82,109 @@ class FieldAppearancePainter extends CustomPainter {
     }
   }
 
-  /// `styleDataEntryWidget`: a 1pt grey outline over a very light grey fill, square corners.
+  /// `styleDataEntryWidget`: by default a 1pt grey outline over a very light grey fill, square
+  /// corners; the author's colours, width and style when set.
   void _paintDataEntry(Canvas canvas, Size size) {
-    final width = _lineWidth(1);
-    // Stroked rects straddle the path, so inset by half the line width to keep the whole
-    // stroke inside the widget's rectangle — which is what a reader does.
     final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..color = _PdfColors.background);
-    canvas.drawRect(
-      rect.deflate(width / 2),
-      Paint()
-        ..color = _PdfColors.border
+    final fill = _fill;
+    if (fill != null) canvas.drawRect(rect, Paint()..color = fill);
+    final borderPoints = appearance.borderWidth ?? 1;
+    if (borderPoints > 0) {
+      final width = _lineWidth(borderPoints);
+      final paint = Paint()
+        ..color = _hex(appearance.borderColor) ?? _PdfColors.border
         ..style = PaintingStyle.stroke
-        ..strokeWidth = width,
+        ..strokeWidth = width;
+      // Stroked rects straddle the path, so inset by half the line width to keep the whole
+      // stroke inside the widget's rectangle — which is what a reader does.
+      final inner = rect.deflate(width / 2);
+      switch (appearance.borderStyle) {
+        case engine.BorderStyleName.underline:
+          canvas.drawLine(inner.bottomLeft, inner.bottomRight, paint);
+        case engine.BorderStyleName.dashed:
+          _dashedRect(canvas, inner, paint, _pt(3));
+        default:
+          canvas.drawRect(inner, paint);
+      }
+    }
+    if (type == FieldType.dropdown) _paintArrow(canvas, size);
+    _paintText(canvas, size);
+  }
+
+  void _paintArrow(Canvas canvas, Size size) {
+    final s = math.min(size.height * 0.3, _pt(6));
+    final cx = size.width - s * 1.2, cy = size.height / 2;
+    canvas.drawPath(
+      Path()
+        ..moveTo(cx - s / 2, cy - s / 4)
+        ..lineTo(cx + s / 2, cy - s / 4)
+        ..lineTo(cx, cy + s / 3)
+        ..close(),
+      Paint()..color = _hex(appearance.textColor) ?? _PdfColors.toggle,
     );
+  }
+
+  void _paintText(Canvas canvas, Size size) {
+    if (text.isEmpty) return;
+    final multiline = type == FieldType.multiline;
+    // Auto size: what fits a single line, capped at 12pt, as readers do for /DA size 0.
+    final auto = multiline ? _pt(10) : math.min(size.height * 0.7, _pt(12));
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: _hex(appearance.textColor) ?? _PdfColors.toggle,
+          fontSize: fontSize > 0 ? _pt(fontSize) : auto,
+        ),
+      ),
+      textAlign: type == FieldType.pushbutton
+          ? TextAlign.center
+          : switch (alignment) {
+              engine.TextAlignment.center => TextAlign.center,
+              engine.TextAlignment.right => TextAlign.right,
+              _ => TextAlign.left,
+            },
+      textDirection: TextDirection.ltr,
+      maxLines: multiline ? null : 1,
+      ellipsis: multiline ? null : '…',
+    );
+    final pad = _pt(2);
+    painter.layout(minWidth: size.width - pad * 2, maxWidth: math.max(0, size.width - pad * 2));
+    final dy = multiline ? pad : (size.height - painter.height) / 2;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    painter.paint(canvas, Offset(pad, dy));
+    canvas.restore();
+    painter.dispose();
+  }
+
+  void _dashedRect(Canvas canvas, Rect r, Paint paint, double dash) {
+    void line(Offset a, Offset b) {
+      final total = (b - a).distance;
+      final step = (b - a) / total;
+      for (double at = 0; at < total; at += dash * 2) {
+        canvas.drawLine(a + step * at, a + step * math.min(at + dash, total), paint);
+      }
+    }
+
+    line(r.topLeft, r.topRight);
+    line(r.topRight, r.bottomRight);
+    line(r.bottomRight, r.bottomLeft);
+    line(r.bottomLeft, r.topLeft);
   }
 
   /// `buildToggleStream(radio: false)`: `addRect(0.75, 0.75, w - 1.5, h - 1.5)` stroked at 1pt,
   /// plus a two-segment tick when on.
   void _paintCheckbox(Canvas canvas, Size size) {
     final stroke = Paint()
-      ..color = _PdfColors.toggle
+      ..color = _hex(appearance.borderColor) ?? _PdfColors.toggle
       ..style = PaintingStyle.stroke
-      ..strokeWidth = _lineWidth(1);
-
-    canvas.drawRect(
-      Rect.fromLTWH(_pt(0.75), _pt(0.75), size.width - _pt(1.5), size.height - _pt(1.5)),
-      stroke,
-    );
+      ..strokeWidth = _lineWidth(appearance.borderWidth ?? 1);
+    final box =
+        Rect.fromLTWH(_pt(0.75), _pt(0.75), size.width - _pt(1.5), size.height - _pt(1.5));
+    final fill = _hex(appearance.backgroundColor);
+    if (fill != null) canvas.drawRect(box, Paint()..color = fill);
+    if ((appearance.borderWidth ?? 1) > 0) canvas.drawRect(box, stroke);
     if (!checked) return;
 
     final side = math.min(size.width, size.height);
@@ -110,14 +211,19 @@ class FieldAppearancePainter extends CustomPainter {
     final side = math.min(size.width, size.height);
     final centre = Offset(size.width / 2, size.height / 2);
 
-    canvas.drawCircle(
-      centre,
-      math.max(0, side / 2 - _pt(0.75)),
-      Paint()
-        ..color = _PdfColors.toggle
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = _lineWidth(1),
-    );
+    final radius = math.max(0.0, side / 2 - _pt(0.75));
+    final fill = _hex(appearance.backgroundColor);
+    if (fill != null) canvas.drawCircle(centre, radius, Paint()..color = fill);
+    if ((appearance.borderWidth ?? 1) > 0) {
+      canvas.drawCircle(
+        centre,
+        radius,
+        Paint()
+          ..color = _hex(appearance.borderColor) ?? _PdfColors.toggle
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = _lineWidth(appearance.borderWidth ?? 1),
+      );
+    }
     if (!checked) return;
     canvas.drawCircle(centre, side * 0.22, Paint()..color = _PdfColors.toggle);
   }
@@ -130,7 +236,13 @@ class FieldAppearancePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(FieldAppearancePainter old) =>
-      old.type != type || old.checked != checked || old.pxPerPoint != pxPerPoint;
+      old.type != type ||
+      old.checked != checked ||
+      old.pxPerPoint != pxPerPoint ||
+      old.appearance.toJson().toString() != appearance.toJson().toString() ||
+      old.text != text ||
+      old.fontSize != fontSize ||
+      old.alignment != alignment;
 }
 
 /// A dashed rectangle marking a group's extent on the canvas.
