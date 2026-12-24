@@ -1,4 +1,5 @@
 import 'package:pdf_craft/l10n/l10n.dart';
+import 'package:pdf_craft/widgets/tool_error_state.dart';
 import 'package:pdf_craft/l10n/tool_strings.dart';
 import 'package:pdf_craft/utils/open_pdf.dart';
 import 'package:pdf_craft/utils/responsive.dart';
@@ -37,6 +38,7 @@ class _PdfCompareViewState extends State<PdfCompareView> {
   int _currentPage = 1;
   int _totalPages1 = 0;
   int _totalPages2 = 0;
+  bool _openFailed = false;
 
   @override
   void initState() {
@@ -47,10 +49,14 @@ class _PdfCompareViewState extends State<PdfCompareView> {
   Future<void> _open() async {
     // Either file being unreadable used to leave the whole compare screen blank and silent.
     final doc1 = await openPdfOrReport(widget.file1);
-    if (doc1 == null) return;
+    if (doc1 == null) {
+      if (mounted) setState(() => _openFailed = true);
+      return;
+    }
     final doc2 = await openPdfOrReport(widget.file2);
     if (doc2 == null) {
       await doc1.close();
+      if (mounted) setState(() => _openFailed = true);
       return;
     }
     _doc1 = doc1;
@@ -147,13 +153,14 @@ class _PdfCompareViewState extends State<PdfCompareView> {
   }
 
   Widget _buildSideBySide(ThemeData theme, String name1, String name2) {
+    if (_openFailed) return ToolErrorState(message: L10n.of(context).compareOpenFailed);
     if (_ctrl1 == null || _ctrl2 == null) return const Center(child: CircularProgressIndicator());
     return Row(children: [
       Expanded(
         child: Column(children: [
           _fileLabel(theme, name1),
           Expanded(
-            child: PdfView(controller: _ctrl1!),
+            child: PdfView(controller: _ctrl1!, onPageChanged: (p) => _followPage(p, _ctrl2)),
           ),
         ]),
       ),
@@ -162,7 +169,7 @@ class _PdfCompareViewState extends State<PdfCompareView> {
         child: Column(children: [
           _fileLabel(theme, name2),
           Expanded(
-            child: PdfView(controller: _ctrl2!),
+            child: PdfView(controller: _ctrl2!, onPageChanged: (p) => _followPage(p, _ctrl1)),
           ),
         ]),
       ),
@@ -225,6 +232,15 @@ class _PdfCompareViewState extends State<PdfCompareView> {
         ),
       ]),
     );
+  }
+
+  /// Keeps both documents and the counter on the page the user swiped to; swiping one view
+  /// used to leave the other, the counter and the overlay on the old page.
+  void _followPage(int page, PdfController? other) {
+    if (page == _currentPage) return;
+    setState(() => _currentPage = page);
+    final otherTotal = identical(other, _ctrl1) ? _totalPages1 : _totalPages2;
+    if (page <= otherTotal) other?.jumpToPage(page);
   }
 
   void _goToPage(int page) {

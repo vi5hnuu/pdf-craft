@@ -2492,5 +2492,7 @@
   "errCodeBadRequest": "Some settings weren't accepted",
   "@errCodeBadRequest": {},
   "batchStoppedNoCredits": "Batch stopped: you're out of credits. Finished files are kept.",
-  "@batchStoppedNoCredits": {}
+  "@batchStoppedNoCredits": {},
+  "compareOpenFailed": "One of the files couldn't be opened",
+  "@compareOpenFailed": {}
 }
