@@ -2498,5 +2498,13 @@
   "errCodeNothingChanged": "Nothing needed changing in this file, so no credit was used.",
   "@errCodeNothingChanged": {},
   "imageSizeRange": "Use a width and height between 1 and 10000 pixels",
-  "@imageSizeRange": {}
+  "@imageSizeRange": {},
+  "inkBlack": "Black ink",
+  "@inkBlack": {},
+  "inkBlue": "Blue ink",
+  "@inkBlue": {},
+  "inkRed": "Red ink",
+  "@inkRed": {},
+  "imageUnreadable": "This image couldn't be read",
+  "@imageUnreadable": {}
 }

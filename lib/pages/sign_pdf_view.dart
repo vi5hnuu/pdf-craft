@@ -153,22 +153,42 @@ class _SignPdfViewState extends State<SignPdfView> {
           color: theme.cardColor,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(children: [
-            ..._colorOptions.map((c) => GestureDetector(
+            // 48dp targets with a name each. They were 30dp unlabeled dots, and the black one was
+            // invisible on a dark card unless selected, so it now always has an outline.
+            for (final (c, name) in [
+              (_colorOptions[0], L10n.of(context).inkBlack),
+              (_colorOptions[1], L10n.of(context).inkBlue),
+              (_colorOptions[2], L10n.of(context).inkRed),
+            ])
+              Semantics(
+                button: true,
+                selected: _inkColor == c,
+                label: name,
+                child: InkResponse(
                   onTap: () => setState(() => _inkColor = c),
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 10),
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: c,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: _inkColor == c ? theme.colorScheme.primary : Colors.transparent,
-                        width: 3,
+                  radius: 24,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: c,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _inkColor == c
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.outline,
+                            width: _inkColor == c ? 3 : 1,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                )),
+                ),
+              ),
             const SizedBox(width: 8),
             Icon(Icons.line_weight, size: 18, color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
             Expanded(

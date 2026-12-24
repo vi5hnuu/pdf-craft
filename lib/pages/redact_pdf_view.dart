@@ -109,7 +109,16 @@ class _RedactPdfViewState extends State<RedactPdfView>
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text('${ToolStrings.name(context, 'redact')}${_totalPages > 0 ? ' — P.$_currentPage/$_totalPages' : ''}'),
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(ToolStrings.name(context, 'redact'), maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (_totalPages > 1)
+              Text(L10n.of(context).pageOfPages(_currentPage, _totalPages),
+                  style: Theme.of(context).textTheme.bodySmall, maxLines: 1),
+          ],
+        ),
         actions: [
           if (_rects.isNotEmpty)
             IconButton(

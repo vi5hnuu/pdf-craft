@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:pdf_craft/singletons/notification_service.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -83,10 +84,19 @@ class _PlaceImageViewState extends State<PlaceImageView>
   }
 
   Future<void> _decodeAndCenter(Uint8List bytes) async {
-    final codec = await ui.instantiateImageCodec(bytes);
-    final frame = await codec.getNextFrame();
-    final img = frame.image;
-    final ar = img.width / img.height;
+    final double ar;
+    try {
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      ar = frame.image.width / frame.image.height;
+      // Only the aspect ratio is needed; the decoded frame and codec hold native memory.
+      frame.image.dispose();
+      codec.dispose();
+    } catch (_) {
+      // An unreadable image used to throw uncaught: the tap did nothing and said nothing.
+      NotificationService.showSnackbar(text: L10n.current.imageUnreadable, kind: SnackKind.error);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _imageBytes = bytes;
@@ -153,7 +163,10 @@ class _PlaceImageViewState extends State<PlaceImageView>
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.title ?? L10n.of(context).placeImageTitle}${_totalPages > 1 ? ' — ${L10n.of(context).pageOfPages(_currentPage, _totalPages)}' : ''}'),
+        title: _PageTitle(
+          title: widget.title ?? L10n.of(context).placeImageTitle,
+          page: _totalPages > 1 ? L10n.of(context).pageOfPages(_currentPage, _totalPages) : null,
+        ),
         actions: [
           // Mode toggle: place ↔ zoom
           IconButton(
@@ -607,4 +620,22 @@ class _DashedBorderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedBorderPainter old) => false;
+}
+
+/// A title with the page position under it, so neither is cut off on a narrow or Hindi screen.
+class _PageTitle extends StatelessWidget {
+  final String title;
+  final String? page;
+  const _PageTitle({required this.title, this.page});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (page != null)
+            Text(page!, style: Theme.of(context).textTheme.bodySmall, maxLines: 1),
+        ],
+      );
 }
