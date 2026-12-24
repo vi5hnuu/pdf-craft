@@ -190,31 +190,59 @@ class FillableField {
 
 /// Formats and parses dates with the Acrobat masks forms use: d, dd, m, mm, mmm, yy, yyyy.
 abstract final class DateMask {
-  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static const _months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
   static final _token = RegExp(r'yyyy|yy|mmmm|mmm|mm|m|dd|d');
+  static const _fallback = 'dd/mm/yyyy';
 
-  static String format(DateTime date, String mask) => mask.replaceAllMapped(_token, (m) => switch (m[0]) {
-        'yyyy' => date.year.toString().padLeft(4, '0'),
-        'yy' => (date.year % 100).toString().padLeft(2, '0'),
-        'mmmm' || 'mmm' => _months[date.month - 1],
-        'mm' => date.month.toString().padLeft(2, '0'),
-        'm' => '${date.month}',
-        'dd' => date.day.toString().padLeft(2, '0'),
-        _ => '${date.day}',
-      });
+  /// The mask as tokens understand it. Acrobat masks are lower case; "DD/MM/YYYY" from other
+  /// tools is read in lower case, and a mask naming no month and year (a stray word like "Date")
+  /// falls back to dd/mm/yyyy rather than being written into the field.
+  static String _usable(String mask) {
+    if (_namesMonthAndYear(mask)) return mask;
+    final lower = mask.toLowerCase();
+    return _namesMonthAndYear(lower) ? lower : _fallback;
+  }
 
-  /// The date [text] spells in [mask], or null when it does not fit.
+  static bool _namesMonthAndYear(String mask) {
+    final tokens = _token.allMatches(mask).map((m) => m[0]!).toSet();
+    return tokens.any((t) => t.startsWith('m')) && tokens.any((t) => t.startsWith('y'));
+  }
+
+  static String format(DateTime date, String mask) =>
+      _usable(mask).replaceAllMapped(_token, (m) => switch (m[0]) {
+            'yyyy' => date.year.toString().padLeft(4, '0'),
+            'yy' => (date.year % 100).toString().padLeft(2, '0'),
+            'mmmm' => _months[date.month - 1],
+            'mmm' => _months[date.month - 1].substring(0, 3),
+            'mm' => date.month.toString().padLeft(2, '0'),
+            'm' => '${date.month}',
+            'dd' => date.day.toString().padLeft(2, '0'),
+            _ => '${date.day}',
+          });
+
+  /// The date [text] spells in [mask], or null when it does not fit or names no real day.
   static DateTime? parse(String text, String mask) {
     final order = <String>[];
-    final pattern = mask.replaceAllMapped(_token, (m) {
+    final pattern = StringBuffer('^');
+    var last = 0;
+    final usable = _usable(mask);
+    for (final m in _token.allMatches(usable)) {
+      pattern.write(RegExp.escape(usable.substring(last, m.start)));
       order.add(m[0]!);
-      return switch (m[0]) {
+      pattern.write(switch (m[0]) {
         'mmmm' || 'mmm' => '([A-Za-z]{3,})',
         'yyyy' => r'(\d{4})',
         _ => r'(\d{1,2})',
-      };
-    });
-    final match = RegExp('^${pattern.replaceAll('/', r'\/')}\$').firstMatch(text.trim());
+      });
+      last = m.end;
+    }
+    pattern
+      ..write(RegExp.escape(usable.substring(last)))
+      ..write(r'$');
+    final match = RegExp(pattern.toString()).firstMatch(text.trim());
     if (match == null) return null;
     int? y, mo, d;
     for (var i = 0; i < order.length; i++) {
@@ -223,9 +251,9 @@ abstract final class DateMask {
         case 'yyyy':
           y = int.parse(v);
         case 'yy':
-          y = 2000 + int.parse(v);
+          y = _fullYear(int.parse(v));
         case 'mmmm' || 'mmm':
-          final idx = _months.indexWhere((m) => v.toLowerCase().startsWith(m.toLowerCase()));
+          final idx = _months.indexWhere((m) => v.toLowerCase().startsWith(m.substring(0, 3).toLowerCase()));
           mo = idx < 0 ? null : idx + 1;
         case 'mm' || 'm':
           mo = int.parse(v);
@@ -233,7 +261,17 @@ abstract final class DateMask {
           d = int.parse(v);
       }
     }
-    if (y == null || mo == null || d == null || mo > 12 || d > 31) return null;
-    return DateTime(y, mo, d);
+    // A month-and-year mask ("mm/yy" on a card expiry) has no day; the first is as good as any.
+    if (!order.any((t) => t.startsWith('d'))) d = 1;
+    if (y == null || mo == null || d == null) return null;
+    final date = DateTime(y, mo, d);
+    // DateTime rolls 31/02 over into March; that is not the date the text names.
+    return date.year == y && date.month == mo && date.day == d ? date : null;
+  }
+
+  /// A two-digit year as the nearest real one: "85" on a birth date is 1985, not 2085.
+  static int _fullYear(int twoDigits) {
+    final year = 2000 + twoDigits;
+    return year > DateTime.now().year + 20 ? year - 100 : year;
   }
 }
