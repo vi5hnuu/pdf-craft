@@ -573,17 +573,26 @@ class _FormEditorViewState extends State<FormEditorView>
   }
 
   /// Copies the selected field, offset slightly so the copy is visibly separate.
+  ///
+  /// A radio option's copy joins its group as a new option: a straight copy shared the
+  /// original's on-state, so the two options could only ever be selected together.
   void _duplicate(EditorField source) {
     _pushUndo();
-    final copy = source.copyAs(
-      rect: Rect.fromLTWH(
-        (source.rect.left + 0.02).clamp(0.0, 1 - source.rect.width),
-        (source.rect.top + 0.02).clamp(0.0, 1 - source.rect.height),
-        source.rect.width,
-        source.rect.height,
-      ),
-      name: '${source.type.wire}_${_autoName++}',
+    final rect = Rect.fromLTWH(
+      (source.rect.left + 0.02).clamp(0.0, 1 - source.rect.width),
+      (source.rect.top + 0.02).clamp(0.0, 1 - source.rect.height),
+      source.rect.width,
+      source.rect.height,
     );
+    final EditorField copy;
+    if (source.type.isGrouped) {
+      final n = _nextOptionNumber(source.group);
+      copy = source.copyAs(rect: rect, name: '${source.group}_$n')
+        ..exportValue = 'option_$n'
+        ..checked = false;
+    } else {
+      copy = source.copyAs(rect: rect, name: '${source.type.wire}_${_autoName++}');
+    }
     setState(() {
       _fields.add(copy);
       _selectedId = copy.id;
@@ -661,6 +670,17 @@ class _FormEditorViewState extends State<FormEditorView>
     });
   }
 
+  /// The lowest option number not already used by [group]'s names or on-states. Counting
+  /// siblings reused a number after a deletion, giving two options one PDF name or one on-state.
+  int _nextOptionNumber(String group) {
+    final siblings = _pageFields.values.expand((l) => l).where((f) => f.group == group).toList();
+    var n = siblings.length + 1;
+    while (siblings.any((f) => f.name == '${group}_$n' || f.exportValue == 'option_$n')) {
+      n++;
+    }
+    return n;
+  }
+
   /// Adds another option to [source]'s group, placed just below it.
   ///
   /// This is what makes a grouped question workable on a real document: the options of one
@@ -668,13 +688,7 @@ class _FormEditorViewState extends State<FormEditorView>
   /// label — so a new option is created linked but free, and the author drags it into place.
   void _addOptionToGroup(EditorField source) {
     _pushUndo();
-    final siblings = _pageFields.values.expand((l) => l).where((f) => f.group == source.group);
-    // The next number not already taken: counting siblings reused a name after a deletion,
-    // giving two options one PDF name or one on-state.
-    var n = siblings.length + 1;
-    while (siblings.any((f) => f.name == '${source.group}_$n' || f.exportValue == 'option_$n')) {
-      n++;
-    }
+    final n = _nextOptionNumber(source.group);
     final copy = EditorField(
       type: source.type,
       rect: Rect.fromLTWH(
