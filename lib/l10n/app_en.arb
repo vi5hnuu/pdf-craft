@@ -2464,5 +2464,7 @@
     }
   },
   "formDetectNone": "No new blanks found on the first pages",
-  "@formDetectNone": {}
+  "@formDetectNone": {},
+  "splitRangeReversed": "The first page must come before the last page",
+  "@splitRangeReversed": {}
 }

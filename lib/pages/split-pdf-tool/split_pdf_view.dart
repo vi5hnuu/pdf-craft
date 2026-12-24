@@ -39,6 +39,9 @@ class _SplitPdfViewState extends State<SplitPdfView>
   List<RangeModel> ranges=[];
   final TextEditingController outFileNameC=TextEditingController();
 
+  /// Modes chosen on the mode list itself, with no range editor.
+  static const _configModes = {SplitType.EXTRACT_ALL_PAGES, SplitType.SPLIT_BY_BOOKMARK};
+
   @override
   void initState() {
     AdsSingleton().dispatch(LoadInterstitialAd());
@@ -63,8 +66,12 @@ class _SplitPdfViewState extends State<SplitPdfView>
       body: ToolPane(child: PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, result) {
-          if(type!=null) {
-            setState(()=>type=null);
+          // Back from a range editor returns to the mode list; from the mode list it leaves.
+          if (type != null && !_configModes.contains(type)) {
+            setState(() {
+              type = null;
+              ranges = [];
+            });
           } else {
             router.pop();
           }
@@ -90,7 +97,12 @@ class _SplitPdfViewState extends State<SplitPdfView>
                         controller: outFileNameC),
                   ),
                   if(type==null || type==SplitType.EXTRACT_ALL_PAGES || type==SplitType.SPLIT_BY_BOOKMARK)
-                    SplitConfig(type: type,onSplitSelect: (splitType) => setState(()=>type=splitType))
+                    SplitConfig(type: type,onSplitSelect: (splitType) => setState(() {
+                      type = splitType;
+                      // Ranges belong to the mode they were entered in; carried over, "Delete pages" sent
+                      // the pages chosen for "Split by ranges".
+                      ranges = [];
+                    }))
                   else SplitPdfRange(file: widget.file, type: type!,onRangeChange:(rgs)=>setState(()=>ranges=rgs)),
                   Container(
                     width: double.infinity,
