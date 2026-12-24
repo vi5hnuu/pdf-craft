@@ -599,6 +599,21 @@ class _FormEditorViewState extends State<FormEditorView>
     });
   }
 
+  void _delete(EditorField f) {
+    _pushUndo();
+    setState(() {
+      _fields.remove(f);
+      _selectedId = null;
+      if (!f.type.isGrouped) return;
+      final all = _pageFields.values.expand((l) => l);
+      final survivor = all.where((o) => o.type.isGrouped && o.group == f.group).firstOrNull;
+      if (survivor == null) return;
+      for (final o in all) {
+        o.repointRefs(f.id, survivor.id);
+      }
+    });
+  }
+
   /// The part of the page currently on screen, in page fractions.
   ///
   /// `InteractiveViewer` is constrained, so the scene is exactly the canvas size and the matrix
@@ -1817,13 +1832,8 @@ class _FormEditorViewState extends State<FormEditorView>
       Positioned(
         left: screenTL.dx + w - half + outwardX,
         top: screenTL.dy - half - outwardY,
-        child: circle(Icons.close, Colors.red, semanticLabel: L10n.of(context).a11yDeleteField, () {
-          _pushUndo();
-          setState(() {
-            _fields.remove(f);
-            _selectedId = null;
-          });
-        }),
+        child: circle(Icons.close, Colors.red, semanticLabel: L10n.of(context).a11yDeleteField,
+            () => _delete(f)),
       ),
       // Add-another-option (bottom-left), for grouped fields only.
       //

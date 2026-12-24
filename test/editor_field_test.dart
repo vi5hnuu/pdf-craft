@@ -41,4 +41,19 @@ void main() {
     expect(copy.buttonTarget, 'https://example.com');
     expect(copy.caption, 'Go');
   });
+
+  test('repointRefs moves a condition and calculation inputs from one id to another', () {
+    final a = field(FieldType.radio, 'plan_1');
+    final b = field(FieldType.radio, 'plan_2');
+    final other = field(FieldType.number, 'n');
+    final f = field(FieldType.number, 'total')
+      ..conditionRef = engine.FieldRef(a.id, 'plan')
+      ..calcRefs = [engine.FieldRef(a.id, 'plan'), engine.FieldRef(other.id, 'n')];
+
+    f.repointRefs(a.id, b.id);
+
+    expect(f.conditionRef!.id, b.id);
+    expect(f.conditionRef!.name, 'plan');
+    expect(f.calcRefs.map((r) => r.id), [b.id, other.id]);
+  });
 }

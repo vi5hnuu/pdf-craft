@@ -227,6 +227,18 @@ class EditorField {
         caption: type == FieldType.pushbutton ? caption : '',
       );
 
+  /// Points this field's rules at [toId] wherever they pointed at [fromId].
+  ///
+  /// A rule on a radio group holds one option's id; when that option is deleted the rule is
+  /// moved to a surviving option, which is the same PDF field.
+  void repointRefs(String fromId, String toId) {
+    final cond = conditionRef;
+    if (cond != null && cond.id == fromId) conditionRef = engine.FieldRef(toId, cond.name);
+    if (calcRefs.any((r) => r.id == fromId)) {
+      calcRefs = [for (final r in calcRefs) r.id == fromId ? engine.FieldRef(toId, r.name) : r];
+    }
+  }
+
   /// A full copy with a new id, at [rect] and called [name].
   ///
   /// Goes through the schema form so every property is carried, including ones added later;
