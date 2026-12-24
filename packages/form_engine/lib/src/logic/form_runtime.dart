@@ -2,7 +2,9 @@ import '../model/field_ref.dart';
 import '../model/field_rules.dart';
 import '../model/form_field.dart';
 import '../model/form_schema.dart';
+import '../registry/builtin_field_types.dart';
 import '../registry/field_type_registry.dart';
+import 'calculation.dart';
 
 /// A structural problem with the form's own wiring.
 class SchemaIssue {
@@ -158,8 +160,8 @@ class FormRuntime {
         final calc = field.calculation;
         if (calc == null || calc.isEmpty) continue;
         final computed = calc.evaluate(result);
-        if (computed == null) continue;
-        final text = _format(computed);
+        // No inputs left: the total is empty rather than whatever it last showed.
+        final text = computed == null ? '' : _format(computed);
         if (result[field.id] != text) {
           result[field.id] = text;
           changed = true;
@@ -183,7 +185,11 @@ class FormRuntime {
   List<ValidationIssue> validate(Map<String, String> values) {
     final issues = <ValidationIssue>[];
     for (final field in visibleFields(values)) {
-      final raw = (values[field.id] ?? '').trim();
+      var raw = (values[field.id] ?? '').trim();
+      // An unticked box or an unanswered radio group holds "Off", which is not an answer.
+      if (raw == 'Off' && (field.typeId == FieldTypes.checkbox || field.typeId == FieldTypes.radio)) {
+        raw = '';
+      }
       final rules = field.validation;
 
       if (field.required && raw.isEmpty) {
@@ -209,7 +215,7 @@ class FormRuntime {
         }
       }
       if (field.format == TextFormat.number) {
-        final parsed = num.tryParse(raw);
+        final parsed = parseFormNumber(raw);
         if (parsed == null) {
           issues.add(ValidationIssue(field.id, ValidationProblem.notANumber));
           continue;

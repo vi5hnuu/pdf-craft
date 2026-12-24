@@ -242,4 +242,18 @@ void main() {
     expect(decoded.updatedAt, DateTime.utc(2026, 9, 16, 12));
     expect(decoded.recipients.single.name, 'Signer');
   });
+
+  test('a required checkbox left Off is reported, and grouped numbers count', () {
+    final box = FormFieldModel(
+      id: 'agree', typeId: FieldTypes.checkbox, page: 1,
+      rect: const FractionalRect(0, 0, 0.02, 0.02), name: 'agree', required: true);
+    final a = FormFieldModel(
+      id: 'a', typeId: FieldTypes.number, page: 1,
+      rect: const FractionalRect(0, 0, 0.2, 0.05), name: 'a', format: TextFormat.number);
+    final total = num_('t', 'total', calc: const Calculation(fields: [FieldRef('a')]));
+    final runtime = FormRuntime(FormSchema(fields: [box, a, total]));
+    expect(runtime.validate({'agree': 'Off', 'a': '1,000'}).single.fieldId, 'agree');
+    expect(runtime.applyCalculations({'a': '1,000'})['t'], '1000');
+    expect(runtime.applyCalculations({'a': '', 't': '5'})['t'], '');
+  });
 }
