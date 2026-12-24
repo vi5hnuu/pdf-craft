@@ -60,12 +60,17 @@ class FieldInspector extends StatefulWidget {
   /// later rename harmless.
   final engine.FieldRef Function(String name) resolve;
 
+  /// Called before any property changes, with a key naming the property, so the host can take
+  /// one undo snapshot per property being edited rather than one per keystroke.
+  final ValueChanged<String> onBeforeEdit;
+
   const FieldInspector({super.key, 
     required this.field,
     required this.rectInPoints,
     required this.onRectChanged,
     required this.sizesOfOtherFields,
     required this.resolve,
+    required this.onBeforeEdit,
     required this.onAddOption,
     required this.optionsInGroup,
     required this.groupLetter,
@@ -100,8 +105,6 @@ class _FieldInspectorState extends State<FieldInspector> {
   late final _calcFields = TextEditingController(text: widget.field.calcFields);
   late final _borderWidth = TextEditingController(
       text: widget.field.appearance.borderWidth?.toStringAsFixed(1) ?? '');
-  late final _optionValues =
-      TextEditingController(text: widget.field.optionValues.join(', '));
   late final _buttonTarget = TextEditingController(text: widget.field.buttonTarget);
   late final _caption = TextEditingController(text: widget.field.caption);
 
@@ -124,7 +127,6 @@ class _FieldInspectorState extends State<FieldInspector> {
     _condValue.dispose();
     _calcFields.dispose();
     _borderWidth.dispose();
-    _optionValues.dispose();
     _buttonTarget.dispose();
     _caption.dispose();
     super.dispose();
@@ -200,14 +202,15 @@ class _FieldInspectorState extends State<FieldInspector> {
         if (f.type.hasOptions) ...[
           OptionsEditor(
             options: f.options,
-            onChanged: (v) => f.options = v,
+            values: f.optionValues,
+            // The default has to stay one of the options; a renamed or removed choice left it
+            // naming something the PDF no longer offers.
+            onChanged: (options, values) => _edit('options', () {
+              f.options = options;
+              f.optionValues = values;
+              if (!options.contains(f.value)) f.value = '';
+            }),
           ),
-          // Only the display list was ever sent, so the value the PDF recorded was forced to be
-          // the text shown — "United Kingdom" where the form wanted "GB".
-          _field(_optionValues, L10n.of(context).optionExportValues, (v) {
-            final parts = v.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-            f.optionValues = parts.length == f.options.length ? parts : <String>[];
-          }, hint: L10n.of(context).optionExportValuesHint),
         ],
         // A choice field's default has to be one of its own options. As a free-text box a typo
         // failed silently inside the backend's `catch (Exception ignore)`, so the form simply
@@ -216,6 +219,8 @@ class _FieldInspectorState extends State<FieldInspector> {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: DropdownButtonFormField<String>(
+              // Rebuilt when the options change, so a cleared default shows as cleared.
+              key: ValueKey(Object.hashAll(f.options)),
               isExpanded: true,
               initialValue: f.options.contains(f.value) ? f.value : null,
               decoration: InputDecoration(
@@ -228,7 +233,7 @@ class _FieldInspectorState extends State<FieldInspector> {
                 for (final o in f.options)
                   DropdownMenuItem(value: o, child: Text(o, overflow: TextOverflow.ellipsis)),
               ],
-              onChanged: (v) => setState(() => f.value = v ?? ''),
+              onChanged: (v) => _edit('value', () => f.value = v ?? ''),
             ),
           )
         else if (f.type.hasValue)
@@ -238,27 +243,27 @@ class _FieldInspectorState extends State<FieldInspector> {
             contentPadding: EdgeInsets.zero,
             title: Text(f.type == FieldType.radio ? L10n.of(context).selectedByDefault : L10n.of(context).checkedByDefault),
             value: f.checked,
-            onChanged: (v) => setState(() => f.checked = v),
+            onChanged: (v) => _edit('checked', () => f.checked = v),
           ),
         const SizedBox(height: 4),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(L10n.of(context).required),
           value: f.required,
-          onChanged: (v) => setState(() => f.required = v),
+          onChanged: (v) => _edit('required', () => f.required = v),
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(L10n.of(context).fieldReadOnly),
           value: f.readOnly,
-          onChanged: (v) => setState(() => f.readOnly = v),
+          onChanged: (v) => _edit('readOnly', () => f.readOnly = v),
         ),
         if (f.type == FieldType.listbox)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(L10n.of(context).fieldMultiSelect),
             value: f.multiSelect,
-            onChanged: (v) => setState(() => f.multiSelect = v),
+            onChanged: (v) => _edit('multiSelect', () => f.multiSelect = v),
           ),
 
         _section(theme, 'appearance', L10n.of(context).sectionAppearance, [
@@ -272,7 +277,7 @@ class _FieldInspectorState extends State<FieldInspector> {
                       ? L10n.of(context).fontSizeAutoPreset
                       : size.toStringAsFixed(0)),
                   selected: f.fontSize == size,
-                  onSelected: (_) => setState(() {
+                  onSelected: (_) => _edit('fontSize', () {
                     f.fontSize = size;
                     _fontSize.text = size > 0 ? size.toStringAsFixed(0) : '';
                   }),
@@ -296,7 +301,7 @@ class _FieldInspectorState extends State<FieldInspector> {
                   DropdownMenuItem(value: 'mm/dd/yyyy', child: Text('mm/dd/yyyy')),
                   DropdownMenuItem(value: 'yyyy-mm-dd', child: Text('yyyy-mm-dd')),
                 ],
-                onChanged: (v) => setState(() => f.dateFormat = v ?? 'dd/mm/yyyy'),
+                onChanged: (v) => _edit('dateFormat', () => f.dateFormat = v ?? 'dd/mm/yyyy'),
               ),
             ),
           // A caption drawn on the page, unlike the tooltip below it, which is /TU: hover help
@@ -324,7 +329,7 @@ class _FieldInspectorState extends State<FieldInspector> {
                     value: engine.LabelPosition.below, label: Text(L10n.of(context).labelBelow)),
               ],
               selected: {f.labelPosition},
-              onSelectionChanged: (sel) => setState(() => f.labelPosition = sel.first),
+              onSelectionChanged: (sel) => _edit('labelPosition', () => f.labelPosition = sel.first),
             ),
             const SizedBox(height: 10),
             // Presets for the sizes a form actually uses, with the box for anything else — the
@@ -334,7 +339,7 @@ class _FieldInspectorState extends State<FieldInspector> {
                 ChoiceChip(
                   label: Text(size.toStringAsFixed(0)),
                   selected: (f.labelSize == 0 ? 9 : f.labelSize) == size,
-                  onSelected: (_) => setState(() {
+                  onSelected: (_) => _edit('labelSize', () {
                     f.labelSize = size;
                     _labelSize.text = size.toStringAsFixed(0);
                   }),
@@ -358,7 +363,7 @@ class _FieldInspectorState extends State<FieldInspector> {
                 contentPadding: EdgeInsets.zero,
                 title: Text(L10n.of(context).fieldComb),
                 value: f.comb,
-                onChanged: (v) => setState(() => f.comb = v),
+                onChanged: (v) => _edit('comb', () => f.comb = v),
               ),
           ],
           // Alignment, unlike max length, *does* apply to a dropdown or list box: PDChoice
@@ -375,7 +380,7 @@ class _FieldInspectorState extends State<FieldInspector> {
                 ButtonSegment(value: engine.TextAlignment.right, label: Text(L10n.of(context).alignRight)),
               ],
               selected: {f.alignment},
-              onSelectionChanged: (sel) => setState(() => f.alignment = sel.first),
+              onSelectionChanged: (sel) => _edit('alignment', () => f.alignment = sel.first),
             ),
           ],
         ]),
@@ -384,13 +389,13 @@ class _FieldInspectorState extends State<FieldInspector> {
         // painter previewed styling the output could not carry.
         _section(theme, 'style', L10n.of(context).sectionStyle, [
           _colorRow(theme, L10n.of(context).fieldBorderColor, f.appearance.borderColor,
-              (v) => setState(() => f.appearance = f.appearance.copyWith(borderColor: v))),
+              (v) => _edit('appearance', () => f.appearance = f.appearance.copyWith(borderColor: v))),
           _colorRow(theme, L10n.of(context).fieldBackgroundColor, f.appearance.backgroundColor,
-              (v) => setState(() => f.appearance = f.appearance.copyWith(backgroundColor: v)),
+              (v) => _edit('appearance', () => f.appearance = f.appearance.copyWith(backgroundColor: v)),
               allowTransparent: true),
           if (f.type.hasValue)
             _colorRow(theme, L10n.of(context).fieldTextColor, f.appearance.textColor,
-                (v) => setState(() => f.appearance = f.appearance.copyWith(textColor: v))),
+                (v) => _edit('appearance', () => f.appearance = f.appearance.copyWith(textColor: v))),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(
@@ -405,7 +410,7 @@ class _FieldInspectorState extends State<FieldInspector> {
                   for (final style in engine.BorderStyleName.values)
                     DropdownMenuItem(value: style, child: Text(_borderStyleLabel(context, style))),
                 ],
-                onChanged: (v) => setState(() => f.appearance =
+                onChanged: (v) => _edit('appearance', () => f.appearance =
                     f.appearance.copyWith(borderStyle: v ?? engine.BorderStyleName.solid)),
               ),
             ),
@@ -461,7 +466,7 @@ class _FieldInspectorState extends State<FieldInspector> {
                 DropdownMenuItem(value: 'submit', child: Text(L10n.of(context).buttonActionSubmit)),
                 DropdownMenuItem(value: 'uri', child: Text(L10n.of(context).buttonActionUri)),
               ],
-              onChanged: (v) => setState(() => f.buttonAction = v ?? 'reset'),
+              onChanged: (v) => _edit('buttonAction', () => f.buttonAction = v ?? 'reset'),
             ),
             const SizedBox(height: 10),
             // Only submit and uri need somewhere to go; print and reset act on the document.
@@ -493,7 +498,7 @@ class _FieldInspectorState extends State<FieldInspector> {
                     for (final d in [0, 1, 2, 3, 4])
                       DropdownMenuItem(value: d, child: Text('$d')),
                   ],
-                  onChanged: (v) => setState(() => f.decimalPlaces = v ?? 0),
+                  onChanged: (v) => _edit('decimalPlaces', () => f.decimalPlaces = v ?? 0),
                 ),
               ),
             ]),
@@ -501,7 +506,7 @@ class _FieldInspectorState extends State<FieldInspector> {
               contentPadding: EdgeInsets.zero,
               title: Text(L10n.of(context).fieldGroupDigits),
               value: f.groupDigits,
-              onChanged: (v) => setState(() => f.groupDigits = v),
+              onChanged: (v) => _edit('groupDigits', () => f.groupDigits = v),
             ),
             const SizedBox(height: 8),
             Row(children: [
@@ -567,7 +572,7 @@ class _FieldInspectorState extends State<FieldInspector> {
           items: engine.ConditionOperator.values
               .map((o) => DropdownMenuItem(value: o, child: Text(_operatorLabel(context, o))))
               .toList(),
-          onChanged: (v) => setState(() => f.conditionOperator = v ?? engine.ConditionOperator.equals),
+          onChanged: (v) => _edit('conditionOperator', () => f.conditionOperator = v ?? engine.ConditionOperator.equals),
         ),
         const SizedBox(height: 8),
         _field(_condValue, L10n.of(context).conditionValue, (v) => f.conditionValue = v),
@@ -583,7 +588,7 @@ class _FieldInspectorState extends State<FieldInspector> {
             items: engine.CalculationFunction.values
                 .map((c) => DropdownMenuItem(value: c, child: Text(_calcLabel(context, c))))
                 .toList(),
-            onChanged: (v) => setState(() => f.calcFunction = v ?? engine.CalculationFunction.sum),
+            onChanged: (v) => _edit('calcFunction', () => f.calcFunction = v ?? engine.CalculationFunction.sum),
           ),
           const SizedBox(height: 8),
           _field(_calcFields, L10n.of(context).calcFieldsHint, (v) {
@@ -641,7 +646,7 @@ class _FieldInspectorState extends State<FieldInspector> {
     if (f.type.isGrouped && to.hasOptions) {
       seedOptionsFromGroup(f, widget.groupSiblings(f.group));
     }
-    setState(() => applyTypeChange(f, to, widget.pagePoints));
+    _edit('type', () => applyTypeChange(f, to, widget.pagePoints));
     widget.onTypeChanged();
   }
 
@@ -704,7 +709,7 @@ class _FieldInspectorState extends State<FieldInspector> {
         dense: true,
         title: Text(label, style: const TextStyle(fontSize: 14)),
         value: value,
-        onChanged: (v) => setState(() => onChanged(v)),
+        onChanged: (v) => _edit(label, () => onChanged(v)),
       );
 
   /// A colour swatch row. Null is the API's own readable default rather than a colour, which
@@ -777,9 +782,18 @@ class _FieldInspectorState extends State<FieldInspector> {
           helperMaxLines: 2,
           border: const OutlineInputBorder(),
         ),
-        onChanged: onChanged,
+        onChanged: (v) {
+          widget.onBeforeEdit(label);
+          onChanged(v);
+        },
       ),
     );
+  }
+
+  /// Applies a property change, letting the host snapshot it for undo first.
+  void _edit(String property, VoidCallback change) {
+    widget.onBeforeEdit(property);
+    setState(change);
   }
 }
 

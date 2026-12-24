@@ -62,7 +62,16 @@ class _FormEditorViewState extends State<FormEditorView>
   /// re-placing the field by hand. Encoded schemas are cheap and avoid any risk of the
   /// snapshot sharing mutable state with the live fields.
   final List<Map<String, Object?>> _undoStack = [];
+  final List<Map<String, Object?>> _redoStack = [];
   static const _maxUndo = 30;
+
+  /// What the last snapshot was taken for, so a run of edits to one thing (typing a name,
+  /// tapping the nudge pad) is a single undo step instead of one per keystroke.
+  String? _lastUndoKey;
+
+  /// Writes the draft shortly after each change. Saving only in dispose lost everything when
+  /// the system killed the app in the background.
+  Timer? _draftSaveTimer;
 
   /// How far the canvas can be zoomed. A 12pt box is about 6 logical pixels at fit scale on a
   /// phone, so the old 5x ceiling left the author aiming at something they could not see.
@@ -342,16 +351,40 @@ class _FormEditorViewState extends State<FormEditorView>
   }
 
   /// Records the current layout so the next change can be undone.
-  void _pushUndo() {
-    _undoStack.add(const engine.SchemaCodec().encode(_toSchema()));
+  ///
+  /// Consecutive calls with the same non-null [coalesceKey] keep the first snapshot only.
+  void _pushUndo({String? coalesceKey}) {
+    _scheduleDraftSave();
+    if (coalesceKey != null && coalesceKey == _lastUndoKey) return;
+    _lastUndoKey = coalesceKey;
+    _undoStack.add(_snapshot());
     if (_undoStack.length > _maxUndo) _undoStack.removeAt(0);
+    _redoStack.clear();
   }
 
-  void _undo() {
-    if (_undoStack.isEmpty) return;
-    final previous = _undoStack.removeLast();
-    _applySchema(const engine.SchemaCodec().decode(previous));
+  Map<String, Object?> _snapshot() => const engine.SchemaCodec().encode(_toSchema());
+
+  void _undo() => _step(from: _undoStack, to: _redoStack);
+
+  void _redo() => _step(from: _redoStack, to: _undoStack);
+
+  void _step({required List<Map<String, Object?>> from, required List<Map<String, Object?>> to}) {
+    if (from.isEmpty) return;
+    to.add(_snapshot());
+    _lastUndoKey = null;
+    _applySchema(const engine.SchemaCodec().decode(from.removeLast()));
     setState(() => _selectedId = null);
+    _scheduleDraftSave();
+  }
+
+  void _scheduleDraftSave() {
+    _draftSaveTimer?.cancel();
+    _draftSaveTimer = Timer(const Duration(seconds: 2), _saveDraft);
+  }
+
+  void _saveDraft() {
+    final store = _drafts;
+    if (store != null) unawaited(store.save(widget.file.path, _toSchema()));
   }
 
   /// Copies the selected field, offset slightly so the copy is visibly separate.
@@ -562,6 +595,8 @@ class _FormEditorViewState extends State<FormEditorView>
               switch (v) {
                 case 'undo':
                   _undo();
+                case 'redo':
+                  _redo();
                 case 'fields':
                   _showFieldList();
                 case 'duplicate':
@@ -579,6 +614,15 @@ class _FormEditorViewState extends State<FormEditorView>
                   const Icon(Icons.undo, size: 20),
                   const SizedBox(width: 12),
                   Text(L10n.of(context).undoAction),
+                ]),
+              ),
+              PopupMenuItem(
+                value: 'redo',
+                enabled: _redoStack.isNotEmpty,
+                child: Row(children: [
+                  const Icon(Icons.redo, size: 20),
+                  const SizedBox(width: 12),
+                  Text(L10n.of(context).redo),
                 ]),
               ),
               PopupMenuItem(
@@ -798,7 +842,7 @@ class _FormEditorViewState extends State<FormEditorView>
   void _nudge(Offset deltaPoints) {
     final f = _selected;
     if (f == null) return;
-    _pushUndo();
+    _pushUndo(coalesceKey: '${f.id}:nudge');
     final r = _rectInPoints(f);
     _setRectFromPoints(f, r.translate(deltaPoints.dx, deltaPoints.dy));
     setState(() => _dragReadout = _positionLabel(f));
@@ -1529,13 +1573,14 @@ class _FormEditorViewState extends State<FormEditorView>
       field: f,
       rectInPoints: _rectInPoints(f),
       onRectChanged: (points) {
-        _pushUndo();
+        _pushUndo(coalesceKey: '${f.id}:rect');
         _setRectFromPoints(f, points);
         setState(() {});
         onRectRedraw?.call();
       },
       sizesOfOtherFields: _sizesOfFieldsOtherThan(f),
       resolve: (name) => engine.FieldRef(_idForName(name), name),
+      onBeforeEdit: (property) => _pushUndo(coalesceKey: '${f.id}:$property'),
       // The sheet has to close before the new sibling can be dragged into place; the docked
       // panel stays open and simply follows the selection.
       onAddOption: (source) {
@@ -1799,8 +1844,8 @@ class _FormEditorViewState extends State<FormEditorView>
   void dispose() {
     // Keep the layout for next time. Fire-and-forget: dispose cannot await, and
     // a failed draft write must never hold up closing the screen.
-    final store = _drafts;
-    if (store != null) unawaited(store.save(widget.file.path, _toSchema()));
+    _draftSaveTimer?.cancel();
+    _saveDraft();
     _tc.dispose();
     _doc?.close();
     super.dispose();

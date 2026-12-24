@@ -1284,7 +1284,7 @@
   "buttonTargetLabel": "URL",
   "buttonCaptionLabel": "बटन का टेक्स्ट",
   "optionExportValues": "एक्सपोर्ट मान",
-  "optionExportValuesHint": "हर विकल्प के लिए एक, कॉमा से अलग। खाली छोड़ें तो दिखने वाला मान ही एक्सपोर्ट होगा।",
+  "optionExportValuesHint": "दिखने वाले मान से अलग मान सहेजें, जैसे United Kingdom के लिए GB।",
   "sectionStyle": "रंग और बॉर्डर",
   "purchaseRestored": "आपके क्रेडिट वापस आ गए हैं।",
   "notNow": "अभी नहीं",
@@ -1336,5 +1336,6 @@
   "permReadOnly": "केवल पढ़ें",
   "protectConfirmPassword": "मालिक पासवर्ड की पुष्टि करें",
   "protectPasswordsMismatch": "पासवर्ड मेल नहीं खाते",
-  "protectUserPasswordOptional": "खाली छोड़ें ताकि कोई भी फ़ाइल खोल सके; मालिक पासवर्ड फिर भी अनुमतियाँ सुरक्षित रखता है।"
+  "protectUserPasswordOptional": "खाली छोड़ें ताकि कोई भी फ़ाइल खोल सके; मालिक पासवर्ड फिर भी अनुमतियाँ सुरक्षित रखता है।",
+  "optionExportValueHint": "मान"
 }

@@ -2089,7 +2089,7 @@
   "buttonTargetLabel": "URL",
   "buttonCaptionLabel": "Button text",
   "optionExportValues": "Exported values",
-  "optionExportValuesHint": "One per option, comma separated. Leave empty to export what is shown.",
+  "optionExportValuesHint": "Store a different value than the one shown, e.g. GB for United Kingdom.",
   "sectionStyle": "Colours & border",
   "purchaseRestored": "Your credits have been restored.",
   "notNow": "Not now",
@@ -2227,5 +2227,9 @@
   "permReadOnly": "Read only",
   "protectConfirmPassword": "Confirm owner password",
   "protectPasswordsMismatch": "Passwords don’t match",
-  "protectUserPasswordOptional": "Leave empty to let anyone open the file; the owner password still guards permissions."
+  "protectUserPasswordOptional": "Leave empty to let anyone open the file; the owner password still guards permissions.",
+  "optionExportValueHint": "Value",
+  "@optionExportValueHint": {
+    "description": "Hint for the exported value beside a dropdown option"
+  }
 }
