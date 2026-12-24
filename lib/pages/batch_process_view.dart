@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:pdf_craft/models/http_state.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf_craft/theme/app_spacing.dart';
@@ -66,6 +67,9 @@ class _FileItem {
   final File file;
   _FileStatus status;
   String? errorMsg;
+
+  /// The produced file, so a finished row can be opened.
+  File? output;
 
   _FileItem(this.file) : status = _FileStatus.pending;
 }
@@ -157,6 +161,8 @@ class _BatchProcessViewState extends State<BatchProcessView> {
       _finished = false;
       for (final item in _items) {
         item.status = _FileStatus.pending;
+        item.errorMsg = null;
+        item.output = null;
       }
       _currentIndex = 0;
     });
@@ -286,7 +292,7 @@ class _BatchProcessViewState extends State<BatchProcessView> {
           ));
         case _Tool.removeBlankPages:
           _bloc.add(RemoveBlankPagesEvent(
-            removeBlankPages: RemoveBlankPages(file: multipart),
+            removeBlankPages: RemoveBlankPages(outFileName: outName, file: multipart),
             cancelToken: _cancelToken,
           ));
       }
@@ -330,13 +336,32 @@ class _BatchProcessViewState extends State<BatchProcessView> {
   }
 
   // Called by BlocListener when the current tool's state changes to done/error.
-  void _onBlocResult(bool success, String? error) {
+  void _onBlocResult(HttpState? s) {
     if (_currentIndex < 0 || _currentIndex >= _items.length) return;
+    final success = s?.done == true;
+    final saved = s?.extras?['savedFile'];
     setState(() {
       _items[_currentIndex].status = success ? _FileStatus.done : _FileStatus.error;
-      _items[_currentIndex].errorMsg = error;
+      _items[_currentIndex].errorMsg = s?.error;
+      _items[_currentIndex].output = saved is File ? saved : null;
       _currentIndex++;
     });
+    // Out of credits fails every remaining file the same way; stop and say why once.
+    if (s?.isOutOfCredits == true) {
+      setState(() {
+        _running = false;
+        _finished = true;
+      });
+      NotificationService.showSnackbar(
+        text: L10n.current.batchStoppedNoCredits,
+        kind: SnackKind.warning,
+        action: SnackBarAction(
+          label: L10n.current.gateGetCredits,
+          onPressed: () => GoRouter.of(context).pushNamed(AppRoutes.creditsRoute.name),
+        ),
+      );
+      return;
+    }
     _processNext();
   }
 
@@ -354,8 +379,7 @@ class _BatchProcessViewState extends State<BatchProcessView> {
             (currState?.done == true || currState?.error != null);
       },
       listener: (context, state) {
-        final s = state.httpStates[_tool.stateKey];
-        _onBlocResult(s?.done == true, s?.error);
+        _onBlocResult(state.httpStates[_tool.stateKey]);
       },
       child: Scaffold(
         appBar: AppBar(
@@ -402,8 +426,16 @@ class _BatchProcessViewState extends State<BatchProcessView> {
                 itemCount: _items.length,
                 itemBuilder: (ctx, i) {
                   final item = _items[i];
+                  final output = item.output;
                   return ListTile(
                     dense: true,
+                    onTap: output == null
+                        ? null
+                        : () => GoRouter.of(context).pushNamed(
+                              AppRoutes.pdfFilePreviewRoute.name,
+                              pathParameters: {'pdfFilePath': output.path},
+                            ),
+                    trailing: output == null ? null : const Icon(Icons.open_in_new, size: 18),
                     leading: _statusIcon(context, item.status, primary),
                     title: Text(
                       item.file.path.split('/').last,

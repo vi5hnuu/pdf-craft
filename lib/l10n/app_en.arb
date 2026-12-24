@@ -2490,5 +2490,7 @@
   "errCodeServer": "Something went wrong on the server. Try again.",
   "@errCodeServer": {},
   "errCodeBadRequest": "Some settings weren't accepted",
-  "@errCodeBadRequest": {}
+  "@errCodeBadRequest": {},
+  "batchStoppedNoCredits": "Batch stopped: you're out of credits. Finished files are kept.",
+  "@batchStoppedNoCredits": {}
 }

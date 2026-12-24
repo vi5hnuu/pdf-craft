@@ -184,7 +184,12 @@ class _DirectoryFilesListingState extends State<DirectoryFilesListing> {
           }
         },
         buildWhen: (previous, current) => previous != current,
-        listenWhen: (previous, current) => previous != current,
+        // Only on the change into an error. The error stays in the shared bloc, so firing on
+        // any change re-showed it and popped another folder on every later delete or search.
+        listenWhen: (previous, current) {
+          final error = current.getError(forr: HttpStates.loadDirectoryFiles);
+          return error != null && error != previous.getError(forr: HttpStates.loadDirectoryFiles);
+        },
         builder: (context, state) {
           // Compute filtered+sorted list once per build — avoids re-sorting for every item in ListView
           final sortedFiles = _visibleFiles(state.files);
