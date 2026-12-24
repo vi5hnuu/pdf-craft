@@ -1299,8 +1299,6 @@
       }
     }
   },
-  "flattenHint": "Fill any you like, then flatten to bake the values in permanently.",
-  "signatureNotFillable": "Signature field — not fillable here",
   "pageSizePoints": "Page size (points)",
   "pageSizeHint": "A4 = 595 × 842 pt, Letter = 612 × 792 pt",
   "widthPt": "Width (pt)",
@@ -1672,7 +1670,6 @@
   "extractTextHint": "Extracts the text of your PDF into a text file. Narrow it to a few pages if you only need part of the document.",
   "flatteningPdf": "Flattening your PDF",
   "flattenExplainer": "Flattening merges interactive form fields and annotations into static page content. The result is no longer editable but displays consistently everywhere.",
-  "fillAndFlatten": "Fill & flatten",
   "imageFlipped": "Image flipped",
   "creatingForm": "Creating fillable form",
   "radioGroup": "Radio group",
@@ -2328,5 +2325,114 @@
   "profileState": "State",
   "@profileState": {},
   "profilePinCode": "PIN code",
-  "@profilePinCode": {}
+  "@profilePinCode": {},
+  "toolNameFillPdf": "Fill PDF Form",
+  "@toolNameFillPdf": {},
+  "toolDescFillPdf": "Fill any PDF form with the right keyboard, date picker and signature, then save.",
+  "@toolDescFillPdf": {},
+  "fillFromProfile": "Fill from my profile",
+  "@fillFromProfile": {},
+  "fillProfileFilled": "Filled {count} fields from your profile",
+  "@fillProfileFilled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fillProfileNothing": "No empty fields matched your profile",
+  "@fillProfileNothing": {},
+  "fillFixFields": "{count, plural, =1{1 field needs attention} other{{count} fields need attention}}",
+  "@fillFixFields": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fillErrRequired": "Required",
+  "@fillErrRequired": {},
+  "fillErrTooShort": "Enter at least {count} characters",
+  "@fillErrTooShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fillErrTooLong": "Use at most {count} characters",
+  "@fillErrTooLong": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fillErrNumber": "Enter a number",
+  "@fillErrNumber": {},
+  "fillErrEmail": "Enter a valid email address",
+  "@fillErrEmail": {},
+  "fillErrMin": "Must be at least {value}",
+  "@fillErrMin": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "fillErrMax": "Must be at most {value}",
+  "@fillErrMax": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "fillErrFormat": "Not in the expected format",
+  "@fillErrFormat": {},
+  "fillSaving": "Saving the filled form…",
+  "@fillSaving": {},
+  "fillLoadFailed": "Couldn't read this form's fields",
+  "@fillLoadFailed": {},
+  "fillPageHeader": "Page {page}",
+  "@fillPageHeader": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "fillFlattenTitle": "Flatten after filling",
+  "@fillFlattenTitle": {},
+  "fillFlattenOn": "Answers become part of the page and can't be changed.",
+  "@fillFlattenOn": {},
+  "fillFlattenOff": "The form stays fillable, so answers can be changed later.",
+  "@fillFlattenOff": {},
+  "fillSave": "Save filled PDF",
+  "@fillSave": {},
+  "fillRequiredDone": "All required fields are filled",
+  "@fillRequiredDone": {},
+  "fillRequiredLeft": "{left} of {total} required fields left",
+  "@fillRequiredLeft": {
+    "placeholders": {
+      "left": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "fillNoFields": "This PDF has no fillable fields",
+  "@fillNoFields": {},
+  "fillNoFieldsBody": "Add fields to it with the Form Editor, then fill it here.",
+  "@fillNoFieldsBody": {},
+  "fillCalculated": "Calculated automatically",
+  "@fillCalculated": {},
+  "fillTapToSign": "Tap to sign",
+  "@fillTapToSign": {},
+  "fillRemoveSignature": "Remove signature",
+  "@fillRemoveSignature": {},
+  "flattenFillFirst": "Fill them first to put your answers into the page, or flatten the form as it is.",
+  "@flattenFillFirst": {}
 }

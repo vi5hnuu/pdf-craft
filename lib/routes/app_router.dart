@@ -5,6 +5,7 @@
 /// and makes a route easy to find by name.
 library;
 
+import 'package:pdf_craft/pages/fill_form_view.dart';
 import 'package:pdf_craft/pages/autofill_profile_view.dart';
 import 'package:pdf_craft/singletons/app_config_service.dart';
 import 'dart:io';
@@ -480,6 +481,13 @@ final GoRouter appRouter = GoRouter(
         path: AppRoutes.flattenPdfRoute.path,
         name: AppRoutes.flattenPdfRoute.name,
         builder: (context, state) => FlattenPdfView(file: ((state.extra as Map)['files'] as List<File>).first),
+      ),
+      GoRoute(
+        redirect: _requireFiles,
+        parentNavigatorKey: rootNavigatorKey,
+        path: AppRoutes.fillPdfFormRoute.path,
+        name: AppRoutes.fillPdfFormRoute.name,
+        builder: (context, state) => FillFormView(file: ((state.extra as Map)['files'] as List<File>).first),
       ),
       GoRoute(
         redirect: _requireFiles,

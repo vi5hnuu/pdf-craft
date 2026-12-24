@@ -215,6 +215,7 @@ class ToolRegistry {
     ToolDef(id: 'qr-stamp', name: 'QR Stamp', icon: Icons.qr_code_2, category: ToolCategories.pdf, route: AppRoutes.qrStampPdfRoute, extensions: _pdf),
     ToolDef(id: 'image-overlay', name: 'Image Overlay', icon: Icons.image_outlined, category: ToolCategories.pdf, route: AppRoutes.imageOverlayRoute, extensions: _pdf),
     ToolDef(id: 'annotate', name: 'Annotate PDF', icon: Icons.draw_outlined, category: ToolCategories.pdf, route: AppRoutes.annotatePdfRoute, extensions: _pdf),
+    ToolDef(id: 'fill-pdf', name: 'Fill PDF Form', icon: Icons.edit_note, category: ToolCategories.pdf, route: AppRoutes.fillPdfFormRoute, extensions: _pdf),
     ToolDef(id: 'fill-form', name: 'Form Editor', icon: Icons.ballot_outlined, category: ToolCategories.pdf, route: AppRoutes.formPdfRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'pdf-info', name: 'PDF Info', icon: Icons.info_outline, category: ToolCategories.pdf, route: AppRoutes.pdfInfoRoute, extensions: _pdf),
     ToolDef(id: 'analyze', name: 'Analyze PDF', icon: Icons.analytics_outlined, category: ToolCategories.pdf, route: AppRoutes.analyzePdfRoute, extensions: _pdf, isHeavy: true),
@@ -305,6 +306,7 @@ class ToolRegistry {
     // FormEditorView dispatches CreateFormEvent, not FillFlattenEvent — the previous
     // mapping quoted the wrong tool's price.
     'fill-form': 'create-form',
+    'fill-pdf': 'fill-flatten',
     'redact': 'redact-pdf',
     // FlattenPdfView dispatches FlattenPdfEvent (and FillFlattenEvent when the PDF has a
     // form), both priced; it was showing as free.
@@ -351,6 +353,7 @@ class ToolRegistry {
     'image-overlay': 'Place and size an image anywhere on a page.',
     'annotate': 'Draw, highlight, add notes and sign — saved as real PDF annotations.',
     'fill-form': 'Build a fillable form — add text, checkbox, radio and more.',
+    'fill-pdf': 'Fill any PDF form with the right keyboard, date picker and signature, then save.',
     'pdf-info': 'View the PDF\'s metadata (title, author, dates).',
     'analyze': 'Report page/word counts and blank, duplicate & landscape pages.',
     'replace-pages': 'Replace a page range with the pages of another PDF.',

@@ -61,6 +61,7 @@ class AppRoutes{
   static AppRoute headerFooterRoute=AppRoute(name: 'header-footer-tool', path: '/header-footer-tool');
   static AppRoute repairPdfRoute=AppRoute(name: 'repair-pdf-tool', path: '/repair-pdf-tool');
   static AppRoute flattenPdfRoute=AppRoute(name: 'flatten-pdf-tool', path: '/flatten-pdf-tool');
+  static AppRoute fillPdfFormRoute=AppRoute(name: 'fill-pdf-form-tool', path: '/fill-pdf-form-tool');
   static AppRoute addBlankPagesRoute=AppRoute(name: 'add-blank-pages-tool', path: '/add-blank-pages-tool');
   static AppRoute stampPdfRoute=AppRoute(name: 'stamp-pdf-tool', path: '/stamp-pdf-tool');
   static AppRoute qrStampPdfRoute=AppRoute(name: 'qr-stamp-pdf-tool', path: '/qr-stamp-pdf-tool');

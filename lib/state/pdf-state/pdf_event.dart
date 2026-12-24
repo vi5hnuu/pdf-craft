@@ -192,7 +192,14 @@ class BorderImageEvent extends PdfEvent {
 
 class GetFormFieldsEvent extends PdfEvent {
   final GetFormFields getFormFields;
-  const GetFormFieldsEvent({required this.getFormFields, super.cancelToken});
+
+  /// Which screen's request state this run reports into; each screen listens to its own.
+  final String stateKey;
+  const GetFormFieldsEvent({
+    required this.getFormFields,
+    this.stateKey = HttpStates.getFormFields,
+    super.cancelToken,
+  });
 }
 
 class FillFlattenEvent extends PdfEvent {

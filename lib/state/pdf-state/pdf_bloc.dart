@@ -272,18 +272,18 @@ class PdfBloc extends Bloc<PdfEvent, PdfState> {
 
     // Returns the PDF's existing form fields as JSON — does not save a file.
     on<GetFormFieldsEvent>((event, emit) async {
-      emit(state.copyWith(httpStates: state.httpStates.clone()..put(HttpStates.getFormFields, const HttpState.loading())));
+      emit(state.copyWith(httpStates: state.httpStates.clone()..put(event.stateKey, const HttpState.loading())));
       try {
         final res = await _pdfService.getFormFields(req: event.getFormFields, cancelToken: event.cancelToken);
-        emit(state.copyWith(httpStates: state.httpStates.clone()..put(HttpStates.getFormFields, HttpState.done(extras: {'fields': res.data}))));
+        emit(state.copyWith(httpStates: state.httpStates.clone()..put(event.stateKey, HttpState.done(extras: {'fields': res.data}))));
       } on DioException catch (e) {
         if (e.type == DioExceptionType.cancel) {
-          emit(state.copyWith(httpStates: state.httpStates.clone()..remove(HttpStates.getFormFields)));
+          emit(state.copyWith(httpStates: state.httpStates.clone()..remove(event.stateKey)));
         } else {
-          emit(state.copyWith(httpStates: state.httpStates.clone()..put(HttpStates.getFormFields, HttpState.fromDio(e, L10n.current.errToolFailed))));
+          emit(state.copyWith(httpStates: state.httpStates.clone()..put(event.stateKey, HttpState.fromDio(e, L10n.current.errToolFailed))));
         }
       } catch (_) {
-        emit(state.copyWith(httpStates: state.httpStates.clone()..put(HttpStates.getFormFields, HttpState.error(error: L10n.current.errToolFailed))));
+        emit(state.copyWith(httpStates: state.httpStates.clone()..put(event.stateKey, HttpState.error(error: L10n.current.errToolFailed))));
       }
     });
 
