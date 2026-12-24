@@ -69,10 +69,10 @@ class _DriveScreenState extends State<DriveScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    // The pending upload runs once a session exists — after the silent restore, or after the
+    // user signs in. Checked on the first frame instead, it ran before the restore finished,
+    // saw no session and was dropped.
     _tryRestoreSession();
-    if (widget.fileToUpload != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _autoUpload());
-    }
   }
 
   @override
@@ -104,10 +104,13 @@ class _DriveScreenState extends State<DriveScreen> {
     }
   }
 
+  bool _autoUploaded = false;
+
   Future<void> _autoUpload() async {
-    if (widget.fileToUpload != null && _drive.isSignedIn) {
-      await _uploadFile(widget.fileToUpload!);
-    }
+    final file = widget.fileToUpload;
+    if (file == null || _autoUploaded || !_drive.isSignedIn || !mounted) return;
+    _autoUploaded = true;
+    await _uploadFile(file);
   }
 
   Future<void> _tryRestoreSession() async {
@@ -116,7 +119,10 @@ class _DriveScreenState extends State<DriveScreen> {
       // Silent only: opening the Cloud tab used to launch the Google account picker on its own.
       // Users who never connected Drive now just see the "Connect Google Drive" prompt.
       await _drive.restoreSession();
-      if (_drive.isSignedIn) await Future.wait([_loadFiles(), _loadStorage()]);
+      if (_drive.isSignedIn) {
+        await Future.wait([_loadFiles(), _loadStorage()]);
+        unawaited(_autoUpload());
+      }
     } catch (e, st) {
       // Swallowed entirely before, which is how the canAccessScopes UnimplementedError stayed
       // invisible for so long: every returning user was quietly reported signed out with no
@@ -132,7 +138,10 @@ class _DriveScreenState extends State<DriveScreen> {
     try {
       // Interactive sign-in opens the account picker; its return must not trigger an ad.
       await FullScreenAdPolicy().runExternal(() => _drive.signIn());
-      if (_drive.isSignedIn) await Future.wait([_loadFiles(), _loadStorage()]);
+      if (_drive.isSignedIn) {
+        await Future.wait([_loadFiles(), _loadStorage()]);
+        unawaited(_autoUpload());
+      }
     } catch (e) {
       if (mounted) NotificationService.showSnackbar(text: L10n.current.driveSignInFailed, kind: SnackKind.error);
     } finally {
