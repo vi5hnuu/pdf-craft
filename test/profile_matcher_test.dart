@@ -31,4 +31,15 @@ void main() {
     expect(ProfileMatcher.valueFor(ProfileMatcher.match('surname')!, profile), 'Verma');
     expect(ProfileMatcher.valueFor(ProfileMatcher.match('name')!, profile), 'Asha Rani Verma');
   });
+
+  test('labels about someone or something else are left alone', () {
+    for (final label in [
+      "Father's mobile", 'Company email', 'Guardian phone', 'Employer address', 'Middle name',
+      'Emergency contact name', 'Address line 2', 'Place of birth', 'पिता का नाम', 'जन्म स्थान',
+    ]) {
+      expect(f(label), isNull, reason: label);
+    }
+    expect(f('उपनाम'), isNull);
+    expect(f('Profile name'), ProfileField.fullName);
+  });
 }

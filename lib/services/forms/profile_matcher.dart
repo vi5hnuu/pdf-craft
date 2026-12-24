@@ -21,7 +21,8 @@ abstract final class ProfileMatcher {
   static const _notTheUser = [
     'father', 'mother', 'spouse', 'husband', 'wife', 'guardian', 'nominee', 'company', 'bank',
     'branch', 'business', 'employer', 'file', 'user name', 'username', 'reference', 'witness',
-    'पिता', 'माता', 'पति', 'पत्नी',
+    'middle', 'emergency', 'alternate', 'office', 'line 2', 'place',
+    'पिता', 'माता', 'पति', 'पत्नी', 'स्थान',
   ];
 
   static const _rules = <(ProfileMatch, List<String>)>[
@@ -41,12 +42,10 @@ abstract final class ProfileMatcher {
   static ProfileMatch? match(String name, [String? tooltip]) {
     final label = normalise('$name ${tooltip ?? ''}');
     if (label.isEmpty) return null;
+    // "Father's mobile", "Company email", "Place of birth": about someone or something else.
+    if (_notTheUser.any((w) => _containsWord(label, w))) return null;
     for (final (match, keywords) in _rules) {
-      if (!keywords.any((k) => _containsWord(label, k))) continue;
-      if (match.field == ProfileField.fullName && _notTheUser.any((w) => label.contains(w))) {
-        return null;
-      }
-      return match;
+      if (keywords.any((k) => _containsWord(label, k))) return match;
     }
     return null;
   }
@@ -65,15 +64,12 @@ abstract final class ProfileMatcher {
   static String normalise(String raw) => raw
       .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
       .toLowerCase()
-      .replaceAll(RegExp(r'[_\-.:/#()\[\]]+'), ' ')
+      .replaceAll(RegExp(r"[_\-.:/#()\[\]'’]+"), ' ')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
-  /// Keyword match on word boundaries, so "pin" does not match "shipping" and "tel" does not
-  /// match "hotel". Devanagari has no case and Dart's \b is ASCII-only, so those match as
-  /// substrings.
-  static bool _containsWord(String label, String keyword) {
-    if (RegExp(r'[^\x00-\x7F]').hasMatch(keyword)) return label.contains(keyword);
-    return RegExp('(^| )${RegExp.escape(keyword)}( |\$|[0-9])').hasMatch(label);
-  }
+  /// Keyword match on word boundaries, so "pin" does not match "shipping", "tel" does not match
+  /// "hotel" and "नाम" does not match "उपनाम". Dart's \b is ASCII-only, so boundaries are spaces.
+  static bool _containsWord(String label, String keyword) =>
+      RegExp('(^| )${RegExp.escape(keyword)}( |\$|[0-9])').hasMatch(label);
 }
