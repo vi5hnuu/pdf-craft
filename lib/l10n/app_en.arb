@@ -2509,5 +2509,21 @@
   "actionGo": "Go",
   "@actionGo": {},
   "outlineLoadFailed": "Couldn't read this document's bookmarks",
-  "@outlineLoadFailed": {}
+  "@outlineLoadFailed": {},
+  "fillChooseOption": "Choose an option",
+  "@fillChooseOption": {
+    "description": "Tooltip on the button listing an editable dropdown's choices in Fill PDF Form"
+  },
+  "profileSaveFailed": "Couldn't update your details on this device. Try again.",
+  "@profileSaveFailed": {
+    "description": "Snackbar when the encrypted autofill profile could not be written or deleted"
+  },
+  "profileClearTitle": "Clear your details?",
+  "@profileClearTitle": {
+    "description": "Title of the confirmation before deleting the autofill profile"
+  },
+  "profileClearBody": "Everything saved for filling forms is removed from this device.",
+  "@profileClearBody": {
+    "description": "Body of the confirmation before deleting the autofill profile"
+  }
 }

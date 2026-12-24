@@ -44,6 +44,10 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
   bool _loadFailed = false;
   engine.FormRuntime? _runtime;
   final Map<String, String> _values = {};
+
+  /// What each field held in the PDF; only fields that differ from it are sent back.
+  final Map<String, String> _initial = {};
+  final Map<String, ProfileMatch?> _matches = {};
   final Map<String, Uint8List> _signatures = {};
   final Map<String, TextEditingController> _text = {};
   final Map<String, GlobalKey> _keys = {};
@@ -88,8 +92,10 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
       ..sort(FillableField.readingOrder);
     for (final f in fields) {
       _values[f.name] = f.kind == FillKind.checkbox && f.initialValue.isEmpty ? 'Off' : f.initialValue;
+      _initial[f.name] = _values[f.name]!;
+      _matches[f.name] = ProfileMatcher.match(f.name, f.tooltip);
       _keys[f.name] = GlobalKey();
-      if (f.isTyped || f.kind == FillKind.date) {
+      if (f.isTyped || f.kind == FillKind.date || (f.kind == FillKind.dropdown && f.editable)) {
         _text[f.name] = TextEditingController(text: f.initialValue);
       }
     }
@@ -105,15 +111,15 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
 
   // ── Autofill ──────────────────────────────────────────────────────────────────
 
-  /// Fills empty fields that match the profile. Never overwrites what the user typed.
+  /// Fills empty visible fields that match the profile. Never overwrites what the user typed.
   void _fillFromProfile() {
     final profile = AutofillProfile().values;
     var filled = 0;
-    for (final f in _fields ?? const <FillableField>[]) {
+    for (final f in _visibleFields(_computed)) {
       if (f.readOnly || f.isCalculated) continue;
       if ((_values[f.name] ?? '').isNotEmpty) continue;
       if (!f.isTyped && f.kind != FillKind.date) continue;
-      final match = ProfileMatcher.match(f.name, f.tooltip);
+      final match = _matches[f.name];
       if (match == null) continue;
       var value = ProfileMatcher.valueFor(match, profile);
       if (value == null) continue;
@@ -141,8 +147,8 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
     if (runtime == null) return;
     final values = _computed;
     final issues = runtime.validate(values);
-    final unsigned = _visibleFields(values)
-        .where((f) => f.kind == FillKind.signature && f.required && !_signatures.containsKey(f.name));
+    final visible = _visibleFields(values);
+    final unsigned = visible.where(_needsSignature);
     if (issues.isNotEmpty || unsigned.isNotEmpty) {
       setState(() => _showErrors = true);
       final first = issues.isNotEmpty ? issues.first.fieldId : unsigned.first.name;
@@ -157,13 +163,16 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
     final upload = await readForUpload(widget.file);
     if (upload == null || !mounted) return;
     final name = _outName.text.trim();
+    // Untouched fields are left as the PDF has them, and a hidden field keeps its original value:
+    // an answer to a question that no longer applies must not end up on the page.
     runTool((token) => FillFlattenEvent(
           cancelToken: token,
           fillFlatten: FillFlatten(
             outFileName: name.isEmpty ? null : name,
             values: {
-              for (final f in _fields!)
-                if (f.kind != FillKind.signature) f.name: values[f.name] ?? '',
+              for (final f in visible)
+                if (f.kind != FillKind.signature && (values[f.name] ?? '') != _initial[f.name])
+                  f.name: values[f.name] ?? '',
             },
             signatures: Map.of(_signatures),
             flatten: _flatten,
@@ -177,12 +186,13 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
     return [for (final f in _fields ?? const <FillableField>[]) if (visible.contains(f.name)) f];
   }
 
-  String? _errorFor(FillableField f, Map<String, String> values, AppLocalizations l) {
+  bool _needsSignature(FillableField f) =>
+      f.kind == FillKind.signature && f.required && !f.readOnly && !_signatures.containsKey(f.name);
+
+  String? _errorFor(FillableField f, Map<String, engine.ValidationIssue> issues, AppLocalizations l) {
     if (!_showErrors) return null;
-    if (f.kind == FillKind.signature) {
-      return f.required && !_signatures.containsKey(f.name) ? l.fillErrRequired : null;
-    }
-    final issue = _runtime?.validate(values).where((i) => i.fieldId == f.name).firstOrNull;
+    if (f.kind == FillKind.signature) return _needsSignature(f) ? l.fillErrRequired : null;
+    final issue = issues[f.name];
     if (issue == null) return null;
     return switch (issue.problem) {
       engine.ValidationProblem.required => l.fillErrRequired,
@@ -261,6 +271,11 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
 
     final values = _computed;
     final visible = _visibleFields(values);
+    // Validated once per build, not once per field.
+    final issues = <String, engine.ValidationIssue>{
+      if (_showErrors)
+        for (final i in _runtime!.validate(values).reversed) i.fieldId: i,
+    };
     final required = visible.where((f) => f.required && !f.readOnly).toList();
     final done = required
         .where((f) => f.kind == FillKind.signature
@@ -284,7 +299,7 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
         key: _keys[f.name],
         child: Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: _fieldInput(context, f, values),
+          child: _fieldInput(context, f, values, issues),
         ),
       ));
     }
@@ -292,11 +307,13 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
     return Column(children: [
       if (required.isNotEmpty) _progress(context, done, required.length),
       Expanded(
+        // Every field is built, not lazily: "scroll to the first error" needs the field's context
+        // even when it is far off screen.
         child: AutofillGroup(
-          child: ListView(
+          child: SingleChildScrollView(
             padding: AppSpacing.screenPadding,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            children: [
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               ...children,
               const Divider(height: 24),
               SwitchListTile(
@@ -313,7 +330,7 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
                     labelText: l.outputFileNameOptional, border: const OutlineInputBorder()),
               ),
               const SizedBox(height: 80),
-            ],
+            ]),
           ),
         ),
       ),
@@ -378,10 +395,11 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
     );
   }
 
-  Widget _fieldInput(BuildContext context, FillableField f, Map<String, String> values) {
+  Widget _fieldInput(BuildContext context, FillableField f, Map<String, String> values,
+      Map<String, engine.ValidationIssue> issues) {
     final l = L10n.of(context);
     final theme = Theme.of(context);
-    final error = _errorFor(f, values, l);
+    final error = _errorFor(f, issues, l);
     final label = f.required ? '${f.label} *' : f.label;
     final enabled = !f.readOnly && !f.isCalculated;
 
@@ -441,7 +459,7 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (var i = 0; i < f.options.length; i++)
                 FilterChip(
-                  label: Text(f.options[i]),
+                  label: Text(f.options[i], overflow: TextOverflow.ellipsis),
                   selected: chosen.contains(f.valueAt(i)),
                   onSelected: !enabled
                       ? null
@@ -480,23 +498,24 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
       FillableField f, String label, String? error, Map<String, String> values, bool enabled) {
     final controller = _text[f.name] ??= TextEditingController();
     if (f.isCalculated) controller.text = values[f.name] ?? '';
-    final match = ProfileMatcher.match(f.name, f.tooltip);
+    final match = _matches[f.name];
+    final allowsDecimal = f.decimals == null || f.decimals! > 0;
     return TextField(
       controller: controller,
       enabled: enabled,
       obscureText: f.password,
       maxLength: f.maxLength,
-      maxLines: f.kind == FillKind.multiline ? 4 : 1,
+      maxLines: f.kind == FillKind.multiline && !f.password ? 4 : 1,
       minLines: 1,
       keyboardType: switch (f.kind) {
-        FillKind.number => TextInputType.numberWithOptions(decimal: (f.decimals ?? 0) > 0, signed: true),
+        FillKind.number => TextInputType.numberWithOptions(decimal: allowsDecimal, signed: true),
         FillKind.email => TextInputType.emailAddress,
         FillKind.phone => TextInputType.phone,
         FillKind.multiline => TextInputType.multiline,
         _ => TextInputType.text,
       },
       inputFormatters: f.kind == FillKind.number
-          ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\-]'))]
+          ? [FilteringTextInputFormatter.allow(RegExp(allowsDecimal ? r'[0-9.,\-]' : r'[0-9,\-]'))]
           : null,
       autofillHints: switch (match?.field) {
         ProfileField.email => const [AutofillHints.email],
@@ -514,19 +533,36 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
         helperText: f.isCalculated ? L10n.of(context).fillCalculated : null,
         border: const OutlineInputBorder(),
         counterText: f.comb ? null : '',
+        suffixIcon: f.kind == FillKind.dropdown && enabled ? _choicesMenu(f, controller) : null,
       ),
       onChanged: (v) => _set(f.name, v),
     );
   }
 
+  /// An editable dropdown takes free text, but its choices are still one tap away.
+  Widget _choicesMenu(FillableField f, TextEditingController controller) => PopupMenuButton<String>(
+        icon: const Icon(Icons.arrow_drop_down),
+        tooltip: L10n.of(context).fillChooseOption,
+        itemBuilder: (_) => [
+          for (var i = 0; i < f.options.length; i++)
+            PopupMenuItem(value: f.valueAt(i), child: Text(f.options[i], overflow: TextOverflow.ellipsis)),
+        ],
+        onSelected: (v) {
+          controller.text = v;
+          _set(f.name, v);
+        },
+      );
+
   Future<void> _pickDate(FillableField f) async {
     final now = DateTime.now();
-    final current = DateMask.parse(_values[f.name] ?? '', f.dateFormat);
+    final first = DateTime(1900);
+    final last = DateTime(now.year + 50);
+    final current = DateMask.parse(_values[f.name] ?? '', f.dateFormat) ?? now;
     final picked = await showDatePicker(
       context: context,
-      initialDate: current ?? now,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(now.year + 50),
+      initialDate: current.isBefore(first) ? first : (current.isAfter(last) ? last : current),
+      firstDate: first,
+      lastDate: last,
     );
     if (picked == null) return;
     final text = DateMask.format(picked, f.dateFormat);
@@ -543,25 +579,24 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
-        InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: f.readOnly ? null : () => _sign(f),
-          child: Container(
-            height: 88,
-            width: double.infinity,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: theme.colorScheme.outline),
-            ),
-            child: png == null
+        // Ink, not a Container, so the tap ripple shows on the paper-white pad.
+        Ink(
+          height: 88,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: theme.colorScheme.outline),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: f.readOnly ? null : () => _sign(f),
+            child: Center(child: png == null
                 ? Row(mainAxisSize: MainAxisSize.min, children: [
                     const Icon(Icons.draw_outlined, color: Colors.black54),
                     const SizedBox(width: 8),
                     Text(l.fillTapToSign, style: const TextStyle(color: Colors.black54)),
                   ])
-                : Padding(padding: const EdgeInsets.all(8), child: Image.memory(png, fit: BoxFit.contain)),
+                : Padding(padding: const EdgeInsets.all(8), child: Image.memory(png, fit: BoxFit.contain))),
           ),
         ),
         if (png != null)
