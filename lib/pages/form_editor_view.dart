@@ -54,8 +54,9 @@ class _FormEditorViewState extends State<FormEditorView>
   PdfPageImage? _pageImage;
   bool _loadingPage = true;
 
-  /// Set when the document or a page could not be rendered; the spinner used to spin forever.
-  bool _pageFailed = false;
+  /// The page that could not be rendered, so Retry asks for that page rather than the one
+  /// still shown; null when nothing failed. The spinner used to spin forever.
+  int? _failedPage;
 
   /// The layout is the document's own form loaded for editing, so Create replaces that form.
   bool _replacesExisting = false;
@@ -249,7 +250,7 @@ class _FormEditorViewState extends State<FormEditorView>
       if (mounted) {
         setState(() {
           _loadingPage = false;
-          _pageFailed = true;
+          _failedPage = 1;
         });
       }
     }
@@ -259,7 +260,7 @@ class _FormEditorViewState extends State<FormEditorView>
     if (_doc == null) return;
     setState(() {
       _loadingPage = true;
-      _pageFailed = false;
+      _failedPage = null;
     });
     try {
       final doc = _doc!;
@@ -288,7 +289,7 @@ class _FormEditorViewState extends State<FormEditorView>
       if (mounted) {
         setState(() {
           _loadingPage = false;
-          _pageFailed = true;
+          _failedPage = pageNo;
         });
       }
     }
@@ -1042,10 +1043,10 @@ class _FormEditorViewState extends State<FormEditorView>
                 Expanded(
                   child: _loadingPage
                       ? const Center(child: CircularProgressIndicator())
-                      : _pageFailed
+                      : _failedPage != null
                           ? ToolErrorState(
                               message: L10n.of(context).formPageLoadFailed,
-                              onRetry: () => _doc == null ? _open() : _loadPage(_currentPage),
+                              onRetry: () => _doc == null ? _open() : _loadPage(_failedPage!),
                             )
                           : _buildCanvasArea(theme),
                 ),
