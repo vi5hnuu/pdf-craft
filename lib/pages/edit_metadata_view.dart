@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:pdf_craft/models/request/get_metadata.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf_craft/theme/app_spacing.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -31,11 +32,41 @@ class _EditMetadataViewState extends State<EditMetadataView>
   final _creatorC    = TextEditingController();
   final _producerC   = TextEditingController();
 
+  /// Whether the document's current values were loaded. Only then does an empty field mean
+  /// "remove this"; otherwise it means "not known, leave it".
+  bool _prefilled = false;
+
   @override
   void initState() {
     AdsSingleton().dispatch(LoadInterstitialAd());
     super.initState();
-    resetToolState([HttpStates.editMetadata]);
+    resetToolState([HttpStates.editMetadata, HttpStates.editMetadataLoad]);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadCurrent());
+  }
+
+  /// Fills the fields with what the document already says, so the user edits rather than
+  /// retypes. They used to start empty, and saving overwrote properties nobody had seen.
+  Future<void> _loadCurrent() async {
+    final upload = await readForUpload(widget.file);
+    if (upload == null || !mounted) return;
+    runTool((token) => GetMetadataEvent(
+          getMetadata: GetMetadata(file: upload),
+          stateKey: HttpStates.editMetadataLoad,
+          cancelToken: token,
+        ));
+  }
+
+  void _onCurrentLoaded(Map<String, dynamic> meta) {
+    String v(String k) => meta[k]?.toString() ?? '';
+    setState(() {
+      _titleC.text = v('title');
+      _authorC.text = v('author');
+      _subjectC.text = v('subject');
+      _keywordsC.text = v('keywords');
+      _creatorC.text = v('creator');
+      _producerC.text = v('producer');
+      _prefilled = true;
+    });
   }
 
   @override
@@ -44,9 +75,19 @@ class _EditMetadataViewState extends State<EditMetadataView>
       appBar: AppBar(title: Text(ToolStrings.name(context, 'edit-metadata'))),
       body: ToolPane(child: BlocConsumer<PdfBloc, PdfState>(
         buildWhen: (p, c) => p.httpStates[HttpStates.editMetadata] != c.httpStates[HttpStates.editMetadata],
-        listenWhen: (p, c) => p.httpStates[HttpStates.editMetadata] != c.httpStates[HttpStates.editMetadata],
-        listener: (context, state) => handleToolState(
-            state.httpStates[HttpStates.editMetadata], successMessage: L10n.current.toolDone),
+        listenWhen: (p, c) =>
+            p.httpStates[HttpStates.editMetadata] != c.httpStates[HttpStates.editMetadata] ||
+            p.httpStates[HttpStates.editMetadataLoad] != c.httpStates[HttpStates.editMetadataLoad],
+        listener: (context, state) {
+          final load = state.httpStates[HttpStates.editMetadataLoad];
+          if (load?.done == true || load?.error != null) {
+            final meta = load?.extras?['metadata'];
+            if (meta is Map) _onCurrentLoaded(meta.cast<String, dynamic>());
+            resetToolState([HttpStates.editMetadataLoad]);
+            return;
+          }
+          handleToolState(state.httpStates[HttpStates.editMetadata], successMessage: L10n.current.toolDone);
+        },
         builder: (context, state) {
           return Stack(
             children: [
@@ -112,15 +153,18 @@ class _EditMetadataViewState extends State<EditMetadataView>
     runTool((cancelToken) => EditMetadataEvent(
       editMetadata: EditMetadata(
         outFileName: _outFileNameC.text.isNotEmpty ? _outFileNameC.text : null,
-        title:    _titleC.text.isNotEmpty    ? _titleC.text    : null,
-        author:   _authorC.text.isNotEmpty   ? _authorC.text   : null,
-        subject:  _subjectC.text.isNotEmpty  ? _subjectC.text  : null,
-        keywords: _keywordsC.text.isNotEmpty ? _keywordsC.text : null,
-        creator:  _creatorC.text.isNotEmpty  ? _creatorC.text  : null,
-        producer: _producerC.text.isNotEmpty ? _producerC.text : null,
+        title:    _value(_titleC),
+        author:   _value(_authorC),
+        subject:  _value(_subjectC),
+        keywords: _value(_keywordsC),
+        creator:  _value(_creatorC),
+        producer: _value(_producerC),
         file: uploadFile,
       ), cancelToken: cancelToken));
   }
+
+  /// Empty is sent as "clear" once the real values are known, and as "leave it" before.
+  String? _value(TextEditingController c) => c.text.isNotEmpty || _prefilled ? c.text : null;
 
   @override
   void dispose() {

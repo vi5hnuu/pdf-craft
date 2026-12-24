@@ -468,14 +468,14 @@ class PdfBloc extends Bloc<PdfEvent, PdfState> {
 
     // Returns JSON metadata — does not save a file
     on<GetMetadataEvent>((event, emit) async {
-      emit(state.copyWith(httpStates: state.httpStates.clone()..put(HttpStates.getMetadata, const HttpState.loading())));
+      emit(state.copyWith(httpStates: state.httpStates.clone()..put(event.stateKey, const HttpState.loading())));
       try {
         final res = await _pdfService.getMetadata(getMetadata: event.getMetadata, cancelToken: event.cancelToken);
-        emit(state.copyWith(httpStates: state.httpStates.clone()..put(HttpStates.getMetadata, HttpState.done(extras: {'metadata': res.data}))));
+        emit(state.copyWith(httpStates: state.httpStates.clone()..put(event.stateKey, HttpState.done(extras: {'metadata': res.data}))));
       } on DioException catch (e) {
-        emit(state.copyWith(httpStates: state.httpStates.clone()..put(HttpStates.getMetadata, HttpState.fromDio(e, L10n.current.errToolFailed))));
+        emit(state.copyWith(httpStates: state.httpStates.clone()..put(event.stateKey, HttpState.fromDio(e, L10n.current.errToolFailed))));
       } catch (_) {
-        emit(state.copyWith(httpStates: state.httpStates.clone()..put(HttpStates.getMetadata, HttpState.error(error: L10n.current.errToolFailed))));
+        emit(state.copyWith(httpStates: state.httpStates.clone()..put(event.stateKey, HttpState.error(error: L10n.current.errToolFailed))));
       }
     });
   }

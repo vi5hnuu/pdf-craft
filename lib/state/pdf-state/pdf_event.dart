@@ -117,7 +117,14 @@ class CropPdfEvent extends PdfEvent{
 
 class GetMetadataEvent extends PdfEvent {
   final GetMetadata getMetadata;
-  const GetMetadataEvent({required this.getMetadata, super.cancelToken});
+
+  /// Which screen's request state this run reports into.
+  final String stateKey;
+  const GetMetadataEvent({
+    required this.getMetadata,
+    this.stateKey = HttpStates.getMetadata,
+    super.cancelToken,
+  });
 }
 
 class EditMetadataEvent extends PdfEvent {

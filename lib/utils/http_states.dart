@@ -24,6 +24,7 @@ class HttpStates{
 
 
   static const String getMetadata="GET_METADATA";
+  static const String editMetadataLoad="EDIT_METADATA_LOAD";
   static const String editMetadata="EDIT_METADATA";
   static const String headerFooter="HEADER_FOOTER";
   static const String repairPdf="REPAIR_PDF";
