@@ -2525,5 +2525,13 @@
   "profileClearBody": "Everything saved for filling forms is removed from this device.",
   "@profileClearBody": {
     "description": "Body of the confirmation before deleting the autofill profile"
+  },
+  "errCodeTooLarge": "This file is too large or too complex to process.",
+  "@errCodeTooLarge": {
+    "description": "Error for a 413 from the server, which means either over the upload limit or too complex to process in memory"
+  },
+  "errCodeNotAllowed": "This isn't allowed for your account.",
+  "@errCodeNotAllowed": {
+    "description": "Error for a 403 from the server: access denied, purchase tied to another account, guests cannot buy"
   }
 }

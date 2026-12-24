@@ -102,16 +102,21 @@ class HttpState {
       'PDF_ENCRYPTED' => l.errCodeEncrypted,
       'PDF_WRONG_PASSWORD' => l.errCodeWrongPassword,
       'INVALID_FILE' || 'UNSUPPORTED_MEDIA_TYPE' => l.errCodeInvalidFile,
-      'FILE_TOO_LARGE' => msgTooLarge,
       'RATE_LIMITED' || 'SERVER_BUSY' => l.errCodeBusy,
-      'UNAUTHORIZED' || 'FORBIDDEN' => l.errCodeSignIn,
+      'UNAUTHORIZED' => l.errCodeSignIn,
       'INTERNAL_ERROR' || 'SERVER_ERROR' => l.errCodeServer,
       // Specific to the request; keep the detail but say in the reader's language what it is.
-      'BAD_REQUEST' || 'VALIDATION_FAILED' || 'MALFORMED_REQUEST' =>
-        serverText == null ? l.errCodeBadRequest : '${l.errCodeBadRequest} ($serverText)',
+      'BAD_REQUEST' || 'VALIDATION_FAILED' || 'MALFORMED_REQUEST' => _withDetail(l.errCodeBadRequest, serverText),
+      // Both cover more than one cause (over the limit or too complex; denied, guest, other
+      // account), so the server's detail goes along.
+      'FILE_TOO_LARGE' => _withDetail(l.errCodeTooLarge, serverText),
+      'FORBIDDEN' => _withDetail(l.errCodeNotAllowed, serverText),
       _ => null,
     };
   }
+
+  static String _withDetail(String lead, String? serverText) =>
+      serverText == null ? lead : '$lead ($serverText)';
 
   static String? _transportMessage(DioException e) {
     switch (e.type) {
