@@ -202,6 +202,12 @@ class GetFormFieldsEvent extends PdfEvent {
   });
 }
 
+/// Asks the server where a printed form expects answers.
+class DetectFormFieldsEvent extends PdfEvent {
+  final GetFormFields file;
+  const DetectFormFieldsEvent({required this.file, super.cancelToken});
+}
+
 class FillFlattenEvent extends PdfEvent {
   final FillFlatten fillFlatten;
   const FillFlattenEvent({required this.fillFlatten, super.cancelToken});

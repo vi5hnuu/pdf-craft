@@ -2450,5 +2450,19 @@
         "type": "int"
       }
     }
-  }
+  },
+  "formDetectFields": "Detect fields",
+  "@formDetectFields": {},
+  "formDetecting": "Looking for blanks to fill…",
+  "@formDetecting": {},
+  "formDetected": "Added {count} suggested fields. Check each one before creating.",
+  "@formDetected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "formDetectNone": "No new blanks found on the first pages",
+  "@formDetectNone": {}
 }

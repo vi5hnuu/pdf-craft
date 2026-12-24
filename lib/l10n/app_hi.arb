@@ -1403,5 +1403,9 @@
   "formAddNewFields": "नए जोड़ें",
   "formEditExisting": "मौजूदा बदलें",
   "formNoExistingFields": "इस PDF से कोई फ़ील्ड लोड नहीं हो सका",
-  "formLoadedExisting": "{count} फ़ील्ड लोड हुए। बनाने पर PDF का फ़ॉर्म इससे बदल जाएगा।"
+  "formLoadedExisting": "{count} फ़ील्ड लोड हुए। बनाने पर PDF का फ़ॉर्म इससे बदल जाएगा।",
+  "formDetectFields": "फ़ील्ड खोजें",
+  "formDetecting": "भरने की जगहें खोजी जा रही हैं…",
+  "formDetected": "{count} सुझाए गए फ़ील्ड जोड़े गए। बनाने से पहले हर एक जाँच लें।",
+  "formDetectNone": "पहले पेजों पर कोई नई खाली जगह नहीं मिली"
 }

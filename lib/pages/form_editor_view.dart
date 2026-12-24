@@ -131,7 +131,7 @@ class _FormEditorViewState extends State<FormEditorView>
     super.initState();
     // Every other screen using this mixin clears its key on entry; without it a previous
     // run's done/error state is still in the bloc and the editor reacts to it on open.
-    resetToolState([HttpStates.createForm, HttpStates.formEditorFields]);
+    resetToolState([HttpStates.createForm, HttpStates.formEditorFields, HttpStates.detectFormFields]);
     AdsSingleton().dispatch(LoadInterstitialAd());
     _open();
   }
@@ -504,6 +504,42 @@ class _FormEditorViewState extends State<FormEditorView>
         ));
   }
 
+  Future<void> _detectFields() async {
+    final upload = await readForUpload(widget.file);
+    if (upload == null || !mounted) return;
+    runTool((token) => DetectFormFieldsEvent(file: GetFormFields(file: upload), cancelToken: token));
+  }
+
+  /// Adds the server's suggestions as one undo step, skipping any that overlap a field already
+  /// placed and renaming any whose name is taken.
+  void _onDetectedFields(List raw) {
+    final suggested = ExistingFormImport.fromJson(
+        raw.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList());
+    final taken = _pageFields.values.expand((l) => l).map((f) => f.name).toSet();
+    var added = 0;
+    _pushUndo();
+    setState(() {
+      suggested.forEach((page, fields) {
+        final existing = _pageFields.putIfAbsent(page, () => []);
+        for (final f in fields) {
+          if (existing.any((e) => e.rect.overlaps(f.rect))) continue;
+          var name = f.name;
+          for (var n = 2; taken.contains(name); n++) {
+            name = '${f.name}_$n';
+          }
+          taken.add(name);
+          existing.add(f..name = name);
+          added++;
+        }
+      });
+    });
+    unawaited(_measureAllPages());
+    NotificationService.showSnackbar(
+      text: added == 0 ? L10n.current.formDetectNone : L10n.current.formDetected(added),
+      kind: added == 0 ? SnackKind.info : SnackKind.success,
+    );
+  }
+
   void _onExistingFields(List raw) {
     final imported = ExistingFormImport.fromJson(
         raw.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList());
@@ -746,6 +782,8 @@ class _FormEditorViewState extends State<FormEditorView>
                 case 'duplicate':
                   final selected = _fields.where((f) => f.id == _selectedId).firstOrNull;
                   if (selected != null) _duplicate(selected);
+                case 'detect':
+                  _detectFields();
                 case 'copyToPages':
                   final selected = _fields.where((f) => f.id == _selectedId).firstOrNull;
                   if (selected != null) _copyToAllPages(selected);
@@ -770,6 +808,14 @@ class _FormEditorViewState extends State<FormEditorView>
                   const Icon(Icons.redo, size: 20),
                   const SizedBox(width: 12),
                   Text(L10n.of(context).redo),
+                ]),
+              ),
+              PopupMenuItem(
+                value: 'detect',
+                child: Row(children: [
+                  const Icon(Icons.auto_fix_high_outlined, size: 20),
+                  const SizedBox(width: 12),
+                  Text(L10n.of(context).formDetectFields),
                 ]),
               ),
               PopupMenuItem(
@@ -833,11 +879,25 @@ class _FormEditorViewState extends State<FormEditorView>
         ],
       ),
       body: ToolPane(canvas: true, child: BlocConsumer<PdfBloc, PdfState>(
-        buildWhen: (p, c) => p.httpStates[HttpStates.createForm] != c.httpStates[HttpStates.createForm],
+        buildWhen: (p, c) =>
+            p.httpStates[HttpStates.createForm] != c.httpStates[HttpStates.createForm] ||
+            p.httpStates[HttpStates.detectFormFields] != c.httpStates[HttpStates.detectFormFields],
         listenWhen: (p, c) =>
             p.httpStates[HttpStates.createForm] != c.httpStates[HttpStates.createForm] ||
-            p.httpStates[HttpStates.formEditorFields] != c.httpStates[HttpStates.formEditorFields],
+            p.httpStates[HttpStates.formEditorFields] != c.httpStates[HttpStates.formEditorFields] ||
+            p.httpStates[HttpStates.detectFormFields] != c.httpStates[HttpStates.detectFormFields],
         listener: (context, state) {
+          final detected = state.httpStates[HttpStates.detectFormFields];
+          if (detected?.done == true || detected?.error != null) {
+            final raw = detected?.extras?['fields'];
+            if (detected?.done == true) {
+              _onDetectedFields(raw is List ? raw : const []);
+            } else {
+              NotificationService.showSnackbar(text: detected!.error ?? L10n.current.errToolFailed);
+            }
+            resetToolState([HttpStates.detectFormFields]);
+            return;
+          }
           final existing = state.httpStates[HttpStates.formEditorFields];
           if (existing?.done == true || existing?.error != null) {
             final raw = existing?.extras?['fields'];
@@ -909,8 +969,12 @@ class _FormEditorViewState extends State<FormEditorView>
                 ],
               ]);
             }),
-            processingOverlay(state.httpStates[HttpStates.createForm],
-                label: L10n.of(context).creatingForm),
+            if (state.httpStates[HttpStates.detectFormFields]?.loading == true)
+              processingOverlay(state.httpStates[HttpStates.detectFormFields],
+                  label: L10n.of(context).formDetecting)
+            else
+              processingOverlay(state.httpStates[HttpStates.createForm],
+                  label: L10n.of(context).creatingForm),
           ]);
         },
       )),

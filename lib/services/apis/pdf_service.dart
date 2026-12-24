@@ -66,6 +66,7 @@ class PdfService {
   static String get _createForm => "${Constants.baseUrl}/pdf-studio/create-form";
   static String get _getFormFields => "${Constants.baseUrl}/pdf-studio/get-form-fields";
   static String get _fillFlatten => "${Constants.baseUrl}/pdf-studio/fill-flatten";
+  static String get _detectFormFields => "${Constants.baseUrl}/pdf-studio/detect-form-fields";
   static String get _removeMetadata => "${Constants.baseUrl}/pdf-studio/remove-metadata";
   static String get _extractImages => "${Constants.baseUrl}/pdf-studio/extract-images";
   static String get _sanitizePdf => "${Constants.baseUrl}/pdf-studio/sanitize-pdf";
@@ -283,6 +284,11 @@ class PdfService {
   /// Returns the PDF's existing form fields as JSON (not a file download).
   Future<Response<dynamic>> getFormFields({required GetFormFields req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {
     return await DioSingleton().dio.post(_getFormFields, data: FormData.fromMap(req.toJson()), cancelToken: cancelToken, onSendProgress: onSendProgress);
+  }
+
+  /// Suggested fields for a printed form; JSON, no file is produced.
+  Future<Response<dynamic>> detectFormFields({required GetFormFields req, CancelToken? cancelToken}) async {
+    return await DioSingleton().dio.post(_detectFormFields, data: FormData.fromMap(req.toJson()), cancelToken: cancelToken);
   }
 
   Future<Response<Uint8List>> fillFlatten({required FillFlatten req, CancelToken? cancelToken, ProgressCallback? onSendProgress}) async {

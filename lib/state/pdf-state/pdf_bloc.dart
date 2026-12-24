@@ -271,21 +271,17 @@ class PdfBloc extends Bloc<PdfEvent, PdfState> {
     ));
 
     // Returns the PDF's existing form fields as JSON — does not save a file.
-    on<GetFormFieldsEvent>((event, emit) async {
-      emit(state.copyWith(httpStates: state.httpStates.clone()..put(event.stateKey, const HttpState.loading())));
-      try {
-        final res = await _pdfService.getFormFields(req: event.getFormFields, cancelToken: event.cancelToken);
-        emit(state.copyWith(httpStates: state.httpStates.clone()..put(event.stateKey, HttpState.done(extras: {'fields': res.data}))));
-      } on DioException catch (e) {
-        if (e.type == DioExceptionType.cancel) {
-          emit(state.copyWith(httpStates: state.httpStates.clone()..remove(event.stateKey)));
-        } else {
-          emit(state.copyWith(httpStates: state.httpStates.clone()..put(event.stateKey, HttpState.fromDio(e, L10n.current.errToolFailed))));
-        }
-      } catch (_) {
-        emit(state.copyWith(httpStates: state.httpStates.clone()..put(event.stateKey, HttpState.error(error: L10n.current.errToolFailed))));
-      }
-    });
+    on<GetFormFieldsEvent>((event, emit) => _fetchFields(
+          emit: emit,
+          key: event.stateKey,
+          call: () => _pdfService.getFormFields(req: event.getFormFields, cancelToken: event.cancelToken),
+        ));
+
+    on<DetectFormFieldsEvent>((event, emit) => _fetchFields(
+          emit: emit,
+          key: HttpStates.detectFormFields,
+          call: () => _pdfService.detectFormFields(req: event.file, cancelToken: event.cancelToken),
+        ));
 
     on<PdfToOfficeEvent>((e, emit) {
       final key = switch (e.pdfToOffice.format) {
@@ -485,6 +481,27 @@ class PdfBloc extends Bloc<PdfEvent, PdfState> {
   }
 
   // Shared handler: emits loading → upload progress → done/error
+  /// A JSON request whose list result lands in `extras['fields']` of [key]; no file is saved.
+  Future<void> _fetchFields({
+    required Emitter<PdfState> emit,
+    required String key,
+    required Future<Response<dynamic>> Function() call,
+  }) async {
+    emit(state.copyWith(httpStates: state.httpStates.clone()..put(key, const HttpState.loading())));
+    try {
+      final res = await call();
+      emit(state.copyWith(httpStates: state.httpStates.clone()..put(key, HttpState.done(extras: {'fields': res.data}))));
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel) {
+        emit(state.copyWith(httpStates: state.httpStates.clone()..remove(key)));
+      } else {
+        emit(state.copyWith(httpStates: state.httpStates.clone()..put(key, HttpState.fromDio(e, L10n.current.errToolFailed))));
+      }
+    } catch (_) {
+      emit(state.copyWith(httpStates: state.httpStates.clone()..put(key, HttpState.error(error: L10n.current.errToolFailed))));
+    }
+  }
+
   Future<void> _handle({
     required Emitter<PdfState> emit,
     required String key,
