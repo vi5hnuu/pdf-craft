@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:pdf_craft/models/request/json_part.dart';
 
 /// Fills the PDF's existing form fields with [values] (by field name), drawing any
 /// [signatures] into their fields, then flattens unless [flatten] is false.
@@ -21,16 +22,13 @@ class FillFlatten {
   });
 
   Map<String, dynamic> toJson() => {
-        'fill-flatten-info': MultipartFile.fromString(
-          jsonEncode({
-            if (outFileName != null) 'out_file_name': outFileName,
-            'values': values,
-            if (signatures.isNotEmpty)
-              'signatures': {for (final e in signatures.entries) e.key: base64Encode(e.value)},
-            'flatten': flatten,
-          }),
-          contentType: DioMediaType.parse('application/json'),
-        ),
+        'fill-flatten-info': jsonFilePart({
+          if (outFileName != null) 'out_file_name': outFileName,
+          'values': values,
+          if (signatures.isNotEmpty)
+            'signatures': {for (final e in signatures.entries) e.key: base64Encode(e.value)},
+          'flatten': flatten,
+        }),
         'file': file,
       };
 }

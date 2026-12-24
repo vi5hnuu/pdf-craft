@@ -1,5 +1,5 @@
-import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:pdf_craft/models/request/json_part.dart';
 import 'package:pdf_craft/pages/annotate/annotation.dart';
 
 /// Every mark in the document, in one request.
@@ -28,15 +28,12 @@ class AnnotatePdf {
   });
 
   Map<String, dynamic> toJson() => {
-        'annotate-pdf-info': MultipartFile.fromString(
-          jsonEncode({
-            'out_file_name': outFileName,
-            'flatten': flatten,
-            // Image marks travel here too, with their bytes; the server draws them into the page.
-            'annotations': [for (final a in annotations) a.toWire()],
-          }),
-          contentType: DioMediaType.parse('application/json'),
-        ),
+        'annotate-pdf-info': jsonFilePart({
+          'out_file_name': outFileName,
+          'flatten': flatten,
+          // Image marks travel here too, with their bytes; the server draws them into the page.
+          'annotations': [for (final a in annotations) a.toWire()],
+        }),
         'file': file,
       };
 }

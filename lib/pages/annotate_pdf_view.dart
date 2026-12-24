@@ -42,6 +42,7 @@ import 'package:pdf_craft/singletons/notification_service.dart';
 import 'package:pdf_craft/state/pdf-state/pdf_bloc.dart';
 import 'package:pdf_craft/theme/app_radius.dart';
 import 'package:pdf_craft/utils/http_states.dart';
+import 'package:pdf_craft/utils/image_fit.dart';
 import 'package:pdf_craft/utils/tool_result_handler.dart';
 import 'package:pdf_craft/utils/tool_view_mixin.dart';
 import 'package:pdf_craft/widgets/tool_pane.dart';
@@ -411,7 +412,10 @@ class _AnnotatePdfViewState extends State<AnnotatePdfView> with ToolResultHandle
       final result = await FilePicker.platform
           .pickFiles(type: FileType.custom, allowedExtensions: ['png', 'jpg', 'jpeg']);
       final path = result?.files.single.path;
-      if (path != null) bytes = await File(path).readAsBytes();
+      if (path != null) bytes = await ImageFit.within(await File(path).readAsBytes(), ImageFit.pageImage);
+      if (path != null && bytes == null && mounted) {
+        NotificationService.showSnackbar(text: L10n.current.imageUnreadable, kind: SnackKind.error);
+      }
     }
     if (bytes == null || !mounted) return;
 

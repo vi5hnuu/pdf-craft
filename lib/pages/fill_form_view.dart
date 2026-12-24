@@ -19,6 +19,7 @@ import 'package:pdf_craft/singletons/notification_service.dart';
 import 'package:pdf_craft/state/pdf-state/pdf_bloc.dart';
 import 'package:pdf_craft/theme/app_spacing.dart';
 import 'package:pdf_craft/utils/http_states.dart';
+import 'package:pdf_craft/utils/image_fit.dart';
 import 'package:pdf_craft/utils/tool_result_handler.dart';
 import 'package:pdf_craft/utils/tool_view_mixin.dart';
 import 'package:pdf_craft/widgets/tool_error_state.dart';
@@ -610,7 +611,9 @@ class _FillFormViewState extends State<FillFormView> with ToolResultHandler, Too
   }
 
   Future<void> _sign(FillableField f) async {
-    final png = await SignatureSheet.show(context);
+    final picked = await SignatureSheet.show(context);
+    // A signature saved before imports were scaled down can still be a full-size photo.
+    final png = picked == null ? null : await ImageFit.within(picked, ImageFit.signature);
     if (png != null && mounted) setState(() => _signatures[f.name] = png);
   }
 
