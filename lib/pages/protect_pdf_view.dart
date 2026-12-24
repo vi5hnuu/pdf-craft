@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:pdf_craft/l10n/enum_labels.dart';
 import 'package:pdf_craft/theme/app_spacing.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pdf_craft/l10n/tool_strings.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
-import 'package:pdf_craft/extensions/string_etension.dart';
 import 'package:pdf_craft/models/enums/user_access_permission.dart';
 import 'package:pdf_craft/models/request/protect_pdf.dart';
 import 'package:pdf_craft/routes.dart';
@@ -34,6 +34,7 @@ class _ProtectPdfViewState extends State<ProtectPdfView>
   final TextEditingController outFileNameC=TextEditingController();
   String ownerPassword="";
   String userPassword="";
+  String _confirmOwner = "";
   // Passwords are masked by default; each field has its own show/hide toggle.
   bool _obscureOwner = true;
   bool _obscureUser = true;
@@ -45,6 +46,11 @@ class _ProtectPdfViewState extends State<ProtectPdfView>
     super.initState();
     resetToolState([HttpStates.protectPdf]);
   }
+
+  bool get _canProtect =>
+      ownerPassword.length >= 10 &&
+      _confirmOwner == ownerPassword &&
+      (userPassword.isEmpty || userPassword.length >= 10);
 
   @override
   void dispose() {
@@ -117,6 +123,23 @@ class _ProtectPdfViewState extends State<ProtectPdfView>
                                   return value!=null && value.length>=10 ? null : L10n.of(context).min10Chars;
                                 } ,),
                               const SizedBox(height: 16,),
+                              // A typo in the owner password locks the user out of their own
+                              // permissions for good, so it is typed twice.
+                              TextFormField(
+                                keyboardType: TextInputType.visiblePassword,
+                                obscureText: _obscureOwner,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                decoration: InputDecoration(
+                                  labelText: L10n.of(context).protectConfirmPassword,
+                                  border: const OutlineInputBorder(),
+                                ),
+                                onChanged: (value) => setState(() => _confirmOwner = value),
+                                validator: (value) => value == ownerPassword
+                                    ? null
+                                    : L10n.of(context).protectPasswordsMismatch,
+                              ),
+                              const SizedBox(height: 16,),
                               TextFormField(
                                 keyboardType: TextInputType.visiblePassword,
                                 obscureText: _obscureUser,
@@ -124,7 +147,8 @@ class _ProtectPdfViewState extends State<ProtectPdfView>
                                 enableSuggestions: false,
                                 decoration: InputDecoration(
                                   labelText: L10n.of(context).userPassword,
-                                  helperText: L10n.of(context).atLeast10Chars,
+                                  helperText: L10n.of(context).protectUserPasswordOptional,
+                                  helperMaxLines: 3,
                                   border: const OutlineInputBorder(),
                                   suffixIcon: IconButton(
                                     tooltip: _obscureUser ? L10n.of(context).showPassword : L10n.of(context).hidePassword,
@@ -134,7 +158,7 @@ class _ProtectPdfViewState extends State<ProtectPdfView>
                                 ),
                                 onChanged:(value) => setState(()=>userPassword=value),
                                 validator:(value) {
-                                  return value!=null && value.length>=10 ? null : L10n.of(context).min10Chars;
+                                  return value==null || value.isEmpty || value.length>=10 ? null : L10n.of(context).min10Chars;
                                 } ,),
                               Padding(padding: const EdgeInsets.symmetric(horizontal: 12,vertical: 16).copyWith(bottom: 10),
                                 child: Flex(
@@ -157,7 +181,7 @@ class _ProtectPdfViewState extends State<ProtectPdfView>
                                         }),
                                         const SizedBox(width: 12,),
                                         Expanded(
-                                            child: Text(permission.name.capitalize())),
+                                            child: Text(permission.localizedLabel(context))),
                                       ],
                                     )),
                                   ],
@@ -166,7 +190,7 @@ class _ProtectPdfViewState extends State<ProtectPdfView>
                       Container(
                         padding: const EdgeInsets.all(16),
                         width: double.infinity,
-                        child: FilledButton(onPressed: ownerPassword.length<10 || userPassword.length<10 ? null : _onProtectPdf, child: Text(ToolStrings.name(context, 'protect'))),
+                        child: FilledButton(onPressed: _canProtect ? _onProtectPdf : null, child: Text(ToolStrings.name(context, 'protect'))),
                       )
                     ],
                   ),

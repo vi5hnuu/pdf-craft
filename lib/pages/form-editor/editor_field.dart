@@ -74,7 +74,7 @@ class EditorField {
 
   /// Date display format, written into the PDF as the field's format action. Without one a date
   /// field was just a text box and every filler typed a different shape of date.
-  String dateFormat = 'dd/mm/yyyy';
+  String dateFormat = defaultDateFormat;
   /// What the author typed in the inspector, shown back to them verbatim.
   ///
   /// The authoritative link is [conditionRef] / [calcRefs]: those hold the resolved **id**,
@@ -117,5 +117,137 @@ class EditorField {
   /// Text on a button's face; falls back to [label].
   String caption = '';
 
-  EditorField({required this.type, required this.rect, required this.name}) : id = UniqueKey().toString();
+  /// [id] is passed only when rebuilding a field from a saved schema (draft restore, undo).
+  /// Conditions and calculations point at ids, so minting a fresh one there left every rule
+  /// dangling after a restore.
+  EditorField({required this.type, required this.rect, required this.name, String? id})
+      : id = id ?? UniqueKey().toString();
+
+  /// Rebuilds a field from its schema form, keeping its id. [nameOf] turns a stored reference
+  /// back into the name shown in the inspector.
+  factory EditorField.fromModel(
+    engine.FormFieldModel f,
+    FieldType type,
+    String Function(engine.FieldRef ref) nameOf, {
+    bool keepId = true,
+  }) {
+    final calc = f.calculation?.fields ?? const <engine.FieldRef>[];
+    return EditorField(
+      id: keepId ? f.id : null,
+      type: type,
+      rect: Rect.fromLTWH(f.rect.left, f.rect.top, f.rect.width, f.rect.height),
+      name: f.name,
+    )
+      ..value = f.value
+      ..options = List<String>.from(f.options)
+      ..group = f.group
+      ..exportValue = f.exportValue
+      ..fontSize = f.fontSize
+      ..required = f.required
+      ..checked = f.checked
+      ..label = f.label
+      ..labelSize = f.labelSize
+      ..decimalPlaces = f.decimalPlaces
+      ..groupDigits = f.groupDigits
+      ..labelPosition = f.labelPosition
+      ..tooltip = f.tooltip
+      ..readOnly = f.readOnly
+      ..maxLength = f.maxLength ?? 0
+      ..comb = f.comb
+      ..alignment = f.alignment
+      ..multiSelect = f.multiSelect
+      ..validationPattern = f.validation.pattern ?? ''
+      ..minValue = f.validation.min?.toString() ?? ''
+      ..maxValue = f.validation.max?.toString() ?? ''
+      ..minLength = f.validation.minLength?.toString() ?? ''
+      ..dateFormat = f.dateFormat.isEmpty ? defaultDateFormat : f.dateFormat
+      ..conditionRef = f.condition?.parent
+      ..conditionField = f.condition == null ? '' : nameOf(f.condition!.parent)
+      ..conditionOperator = f.condition?.operator ?? engine.ConditionOperator.equals
+      ..conditionValue = f.condition?.value ?? ''
+      ..calcFunction = f.calculation?.function ?? engine.CalculationFunction.sum
+      ..calcRefs = List<engine.FieldRef>.from(calc)
+      ..calcFields = calc.map(nameOf).join(', ')
+      ..appearance = f.appearance
+      ..behaviour = f.behaviour
+      ..optionValues = List<String>.from(f.optionValues)
+      ..buttonAction = f.buttonAction.isEmpty ? 'reset' : f.buttonAction
+      ..buttonTarget = f.buttonTarget
+      ..caption = f.caption;
+  }
+
+  static const defaultDateFormat = 'dd/mm/yyyy';
+
+  /// This field as the engine models it, on [page].
+  engine.FormFieldModel toModel(int page) => engine.FormFieldModel(
+        id: id,
+        typeId: type.wire,
+        page: page,
+        rect: engine.FractionalRect(rect.left, rect.top, rect.width, rect.height),
+        name: name,
+        value: value,
+        options: List<String>.from(options),
+        group: group,
+        exportValue: exportValue,
+        fontSize: fontSize,
+        required: required,
+        checked: checked,
+        label: label,
+        labelSize: labelSize,
+        decimalPlaces: decimalPlaces,
+        groupDigits: groupDigits,
+        labelPosition: labelPosition,
+        tooltip: tooltip,
+        readOnly: readOnly,
+        maxLength: maxLength > 0 ? maxLength : null,
+        comb: comb,
+        alignment: alignment,
+        multiSelect: multiSelect,
+        format: formFieldTypes.lookup(type.wire)?.defaultFormat ?? engine.TextFormat.none,
+        dateFormat: type == FieldType.date ? dateFormat : '',
+        validation: engine.FieldValidation(
+          pattern: validationPattern.isEmpty ? null : validationPattern,
+          min: num.tryParse(minValue.trim()),
+          max: num.tryParse(maxValue.trim()),
+          minLength: int.tryParse(minLength.trim()),
+        ),
+        // Rules are stored by id, resolved when typed, so a later rename cannot rewire them.
+        condition: conditionRef == null
+            ? null
+            : engine.VisibilityCondition(
+                parent: conditionRef!, operator: conditionOperator, value: conditionValue),
+        calculation: calcRefs.isEmpty
+            ? null
+            : engine.Calculation(function: calcFunction, fields: calcRefs),
+        appearance: appearance,
+        behaviour: behaviour,
+        optionValues: List<String>.from(optionValues),
+        buttonAction: type == FieldType.pushbutton ? buttonAction : '',
+        buttonTarget: type == FieldType.pushbutton ? buttonTarget : '',
+        caption: type == FieldType.pushbutton ? caption : '',
+      );
+
+  /// Points this field's rules at [toId] wherever they pointed at [fromId].
+  ///
+  /// A rule on a radio group holds one option's id; when that option is deleted the rule is
+  /// moved to a surviving option, which is the same PDF field.
+  void repointRefs(String fromId, String toId) {
+    final cond = conditionRef;
+    if (cond != null && cond.id == fromId) conditionRef = engine.FieldRef(toId, cond.name);
+    if (calcRefs.any((r) => r.id == fromId)) {
+      calcRefs = [for (final r in calcRefs) r.id == fromId ? engine.FieldRef(toId, r.name) : r];
+    }
+  }
+
+  /// A full copy with a new id, at [rect] and called [name].
+  ///
+  /// Goes through the schema form so every property is carried, including ones added later;
+  /// the hand-written copy it replaced silently dropped appearance, behaviour and button setup.
+  EditorField copyAs({required Rect rect, required String name}) {
+    return EditorField.fromModel(toModel(1), type, (r) => r.name ?? r.id, keepId: false)
+      ..conditionField = conditionField
+      ..calcFields = calcFields
+      ..rect = rect
+      ..name = name;
+  }
 }

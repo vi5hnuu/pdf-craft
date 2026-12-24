@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:pdf_craft/theme/app_semantic_colors.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
@@ -10,8 +11,10 @@ import 'package:pdf_craft/tools/tool_registry.dart';
 import 'package:pdf_craft/utils/debouncer.dart';
 import 'package:pdf_craft/widgets/banner_add.dart';
 import 'package:pdf_craft/widgets/credit_balance_chip.dart';
+import 'package:pdf_craft/widgets/offer_banner.dart';
 import 'package:pdf_craft/singletons/credit_service.dart';
 import 'package:pdf_craft/theme/app_radius.dart';
+import 'package:pdf_craft/l10n/locale_manager.dart';
 
 /// Tools tab. Reads the data-driven [ToolRegistry] (single source of truth) and
 /// adds tool search + a "Recently used" shortcut row.
@@ -123,6 +126,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
               ),
             ),
           ),
+          // A running Play Console sale; collapses to nothing when there is none.
+          const SliverToBoxAdapter(child: OfferBanner()),
           // Search box.
           SliverToBoxAdapter(
             child: Padding(
@@ -169,7 +174,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
               SliverToBoxAdapter(
                 child: _CategorySection(category: ToolCategories.all[i]),
               ),
-              if ((i + 1) % 2 == 0)
+              // A single inline unit: the main screen already docks an anchored banner, and
+              // one every two categories stacked several on screen at once.
+              if (i == 1)
                 const SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
@@ -381,13 +388,16 @@ class _CategorySection extends StatelessWidget {
                 child: Icon(category.icon, color: category.color, size: 18),
               ),
               const SizedBox(width: 10),
-              Text(
-                category.localizedName(context),
-                style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: category.color,
-                    letterSpacing: 0.5),
+              Expanded(
+                child: Text(
+                  category.localizedName(context),
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: category.color,
+                      // Tracking breaks the joined headline of Devanagari.
+                      letterSpacing: LocaleManager().isHindi ? 0 : 0.5),
+                ),
               ),
             ],
           ),
@@ -454,20 +464,33 @@ class ToolCard extends StatelessWidget {
           : L10n.of(context).a11yToolCardFree(
               tool.localizedName(context), _spokenDescription(context)),
       hint: isFav ? L10n.of(context).a11yFavourited : null,
-      // The card now describes itself, so its decorative children are excluded rather than
-      // announced one by one.
+      // The card now describes itself, so its children are excluded rather than announced one by
+      // one. Excluding them also removed the star and info buttons and, with no onTap here, left
+      // nothing for a screen reader to activate — so the card carries all three as actions.
       excludeSemantics: true,
-      child: GestureDetector(
+      onTap: () => tool.openPicker(context),
+      onLongPress: () => _toggleFavorite(context),
+      customSemanticsActions: {
+        CustomSemanticsAction(
+            label: isFav ? L10n.of(context).favRemove : L10n.of(context).favAdd): () =>
+            _toggleFavorite(context),
+        CustomSemanticsAction(label: L10n.of(context).a11yToolInfo): () => _showInfo(context),
+      },
+      // Material + InkWell rather than a GestureDetector, so a tap shows a ripple instead of
+      // looking like nothing happened while the picker opens.
+      child: Material(
+        color: theme.cardColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.surface),
+          side: BorderSide(color: theme.dividerColor),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
         onTap: () => tool.openPicker(context),
         // Kept as a shortcut for anyone who already knows it, but no longer the only way in:
         // the star below is the discoverable one.
         onLongPress: () => _toggleFavorite(context),
-        child: Container(
-        decoration: BoxDecoration(
-          color: theme.cardColor,
-          borderRadius: BorderRadius.circular(AppRadius.surface),
-          border: Border.all(color: theme.dividerColor),
-        ),
+        child: Padding(
         padding: const EdgeInsets.all(12),
         child: Stack(
           // Center the icon+label block; the star badge is separately positioned.
@@ -580,16 +603,16 @@ class ToolCard extends StatelessWidget {
                 child: InkResponse(
                   onTap: () => _toggleFavorite(context),
                   radius: 20,
-                  // A 36px target inside a ~110px grid cell: comfortably tappable without
-                  // crowding the icon and label it shares the card with.
+                  // 44px: as close to the 48dp guideline as the ~110px cell allows without
+                  // crowding the icon and label.
                   child: SizedBox(
-                    width: 36,
-                    height: 36,
+                    width: 44,
+                    height: 44,
                     child: Icon(
                       isFav ? Icons.star : Icons.star_border,
                       size: 16,
                       color: isFav
-                          ? Colors.amber
+                          ? AppSemanticColors.of(context).warning
                           : theme.colorScheme.onSurface.withValues(alpha: 0.35),
                     ),
                   ),
@@ -599,6 +622,7 @@ class ToolCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

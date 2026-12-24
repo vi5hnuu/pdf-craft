@@ -58,7 +58,16 @@ class PdfToJpgEvent extends PdfEvent{
 
 class ImageToPdfEvent extends PdfEvent{
   final ImageToPdf imageToPdf;
-  const ImageToPdfEvent({required this.imageToPdf, super.cancelToken});
+
+  /// The Scanner tab merges scans through this endpoint too; its own key keeps it from
+  /// consuming (or resetting) an Image to PDF run, as [ReorderPdfEvent.stateKey] does.
+  final String stateKey;
+
+  const ImageToPdfEvent({
+    required this.imageToPdf,
+    this.stateKey = HttpStates.imageToPdf,
+    super.cancelToken,
+  });
 }
 
 class PageNumbersEvent extends PdfEvent{
@@ -108,7 +117,14 @@ class CropPdfEvent extends PdfEvent{
 
 class GetMetadataEvent extends PdfEvent {
   final GetMetadata getMetadata;
-  const GetMetadataEvent({required this.getMetadata, super.cancelToken});
+
+  /// Which screen's request state this run reports into.
+  final String stateKey;
+  const GetMetadataEvent({
+    required this.getMetadata,
+    this.stateKey = HttpStates.getMetadata,
+    super.cancelToken,
+  });
 }
 
 class EditMetadataEvent extends PdfEvent {
@@ -183,7 +199,20 @@ class BorderImageEvent extends PdfEvent {
 
 class GetFormFieldsEvent extends PdfEvent {
   final GetFormFields getFormFields;
-  const GetFormFieldsEvent({required this.getFormFields, super.cancelToken});
+
+  /// Which screen's request state this run reports into; each screen listens to its own.
+  final String stateKey;
+  const GetFormFieldsEvent({
+    required this.getFormFields,
+    this.stateKey = HttpStates.getFormFields,
+    super.cancelToken,
+  });
+}
+
+/// Asks the server where a printed form expects answers.
+class DetectFormFieldsEvent extends PdfEvent {
+  final GetFormFields file;
+  const DetectFormFieldsEvent({required this.file, super.cancelToken});
 }
 
 class FillFlattenEvent extends PdfEvent {

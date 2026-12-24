@@ -4,9 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:pdf_craft/theme/app_spacing.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pdf_craft/routes.dart';
+import 'package:pdf_craft/singletons/ad_consent_service.dart';
 import 'package:pdf_craft/singletons/auth_service.dart';
 import 'package:pdf_craft/theme/theme_manager.dart';
+import 'package:pdf_craft/singletons/file_store.dart';
+import 'package:pdf_craft/singletons/notification_service.dart';
 import 'package:pdf_craft/utils/constants.dart';
+import 'package:pdf_craft/utils/processed_dirs.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
 import 'package:pdf_craft/l10n/locale_manager.dart';
@@ -43,9 +47,11 @@ class _SettingScreenState extends State<SettingScreen> {
   Future<void> _loadProcessedStats() async {
     // Async listing and sizes: opening Settings used to walk the output folder synchronously on
     // the UI thread, which janked the screen transition when the folder was large.
-    final dir = Directory(Constants.processedDirPath);
-    if (!await dir.exists()) return;
-    final files = await dir.list().where((e) => e is File).cast<File>().toList();
+    // Both result folders, matching what the Results screen lists.
+    final files = <File>[];
+    for (final dir in await ProcessedDirs.all()) {
+      files.addAll(await dir.list().where((e) => e is File).cast<File>().toList());
+    }
     int totalBytes = 0;
     for (final f in files) {
       try { totalBytes += await f.length(); } catch (_) {}
@@ -79,18 +85,17 @@ class _SettingScreenState extends State<SettingScreen> {
       destructive: true,
     );
     if (!confirm.confirmed) return;
-    final dir = Directory(Constants.processedDirPath);
-    if (dir.existsSync()) {
-      for (final entity in dir.listSync()) {
-        try { entity.deleteSync(recursive: true); } catch (_) {}
+    for (final dir in await ProcessedDirs.all()) {
+      await for (final entity in dir.list()) {
+        try {
+          await entity.delete(recursive: true);
+        } catch (_) {}
       }
     }
+    FileStore().changed();
     await _loadProcessedStats();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(L10n.of(context).settingsProcessedCleared), backgroundColor: Colors.orange),
-      );
-    }
+    NotificationService.showSnackbar(
+        text: L10n.current.settingsProcessedCleared, kind: SnackKind.success);
   }
 
   @override
@@ -229,24 +234,50 @@ class _SettingScreenState extends State<SettingScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Card(
-                child: Padding(
-                  padding: AppSpacing.screenPadding,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.lock_outline, size: 20, color: theme.colorScheme.primary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          L10n.of(context).settingsPrivacyBody,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                              height: 1.45,
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
+                child: Column(children: [
+                  Padding(
+                    padding: AppSpacing.screenPadding,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.lock_outline, size: 20, color: theme.colorScheme.primary),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            L10n.of(context).settingsPrivacyBody,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                                height: 1.45,
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    leading: const Icon(Icons.badge_outlined),
+                    title: Text(L10n.of(context).profileTitle),
+                    subtitle: Text(L10n.of(context).profileSettingsSub),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => GoRouter.of(context).pushNamed(AppRoutes.autofillProfileRoute.name),
+                  ),
+                  // Required by Google's consent rules wherever the consent form was shown.
+                  ListenableBuilder(
+                    listenable: AdConsentService(),
+                    builder: (context, _) => !AdConsentService().privacyOptionsRequired
+                        ? const SizedBox.shrink()
+                        : Column(children: [
+                            const Divider(height: 1, indent: 56),
+                            ListTile(
+                              leading: const Icon(Icons.privacy_tip_outlined),
+                              title: Text(L10n.of(context).settingsAdPrivacy),
+                              subtitle: Text(L10n.of(context).settingsAdPrivacySub),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => AdConsentService().showPrivacyOptions(),
+                            ),
+                          ]),
+                  ),
+                ]),
               ),
             ),
           ),
@@ -301,7 +332,9 @@ class _SettingScreenState extends State<SettingScreen> {
           const SizedBox(width: 6),
           Text(title,
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.primary, letterSpacing: 0.8)),
+                  // Tracking breaks the joined headline of Devanagari, so Latin only.
+                  color: theme.colorScheme.primary,
+                  letterSpacing: LocaleManager().isHindi ? 0 : 0.8)),
         ]),
       ),
     );

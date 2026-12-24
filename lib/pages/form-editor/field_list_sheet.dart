@@ -22,6 +22,9 @@ class FieldListSheet extends StatelessWidget {
   /// removed item and was a common source of off-by-one bugs).
   final void Function(int oldIndex, int newIndex) onReorder;
 
+  /// Resets the order to reading order (rows, then left to right).
+  final VoidCallback onSortByPosition;
+
   /// Group colour and letter, so a row matches the badge drawn on the canvas.
   final Color Function(String group) groupColor;
   final String Function(String group) groupLetter;
@@ -32,6 +35,7 @@ class FieldListSheet extends StatelessWidget {
     required this.selectedId,
     required this.onSelect,
     required this.onReorder,
+    required this.onSortByPosition,
     required this.groupColor,
     required this.groupLetter,
   });
@@ -50,6 +54,17 @@ class FieldListSheet extends StatelessWidget {
             Text(L10n.of(context).fieldListCount(fields.length),
                 style: theme.textTheme.bodySmall),
           ]),
+          if (fields.length > 1) ...[
+            Text(L10n.of(context).fieldListOrderHint, style: theme.textTheme.bodySmall),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                icon: const Icon(Icons.sort, size: 18),
+                label: Text(L10n.of(context).fieldListSortByPosition),
+                onPressed: onSortByPosition,
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           if (fields.isEmpty)
             Padding(

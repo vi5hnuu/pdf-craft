@@ -2,7 +2,9 @@ import '../model/field_ref.dart';
 import '../model/field_rules.dart';
 import '../model/form_field.dart';
 import '../model/form_schema.dart';
+import '../registry/builtin_field_types.dart';
 import '../registry/field_type_registry.dart';
+import 'calculation.dart';
 
 /// A structural problem with the form's own wiring.
 class SchemaIssue {
@@ -19,7 +21,34 @@ class SchemaIssue {
   String toString() => '$fieldId: ${problem.name} -> $target';
 }
 
-enum SchemaProblem { danglingCondition, danglingCalculation, selfReference, duplicateName }
+enum SchemaProblem {
+  danglingCondition,
+  danglingCalculation,
+  selfReference,
+  duplicateName,
+
+  /// Empty, or containing a period, which PDF field names reserve for hierarchy (PDFBox refuses
+  /// it, so the server failed only after the upload).
+  invalidName,
+
+  /// A validation pattern that is not a valid regular expression.
+  invalidPattern,
+}
+
+extension SchemaProblemX on SchemaProblem {
+  /// Problems that would produce a broken or rejected PDF, as opposed to ones the author may
+  /// knowingly accept mid-edit.
+  bool get blocksCreate => switch (this) {
+        SchemaProblem.duplicateName ||
+        SchemaProblem.invalidName ||
+        SchemaProblem.invalidPattern =>
+          true,
+        _ => false,
+      };
+}
+
+/// Whether [name] can be written as a PDF field's partial name.
+bool isValidPdfFieldName(String name) => name.trim().isNotEmpty && !name.contains('.');
 
 /// One field's problem with the value it currently holds.
 class ValidationIssue {
@@ -74,7 +103,9 @@ class FormRuntime {
   List<SchemaIssue> integrityIssues(FieldTypeRegistry registry) {
     final ids = schema.fields.map((f) => f.id).toSet();
     final issues = <SchemaIssue>[];
-    final seenNames = <String, String>{}; // name -> first id using it
+    // PDF name -> whether its first owner is a grouped field. Grouped fields sharing a name are
+    // one healthy group; any other sharing merges two fields into one.
+    final seenNames = <String, bool>{};
 
     for (final field in schema.fields) {
       final condition = field.condition;
@@ -97,14 +128,20 @@ class FormRuntime {
       // matters most — a text field and a radio group both called "account_type" become one
       // field and were never flagged — and it also reported every option in a healthy radio
       // group as a duplicate of its siblings, which is exactly how a group is meant to work.
-      final pdfName = registry[field.typeId].isGrouped ? field.group : field.name;
-      final clash = seenNames[pdfName];
-      if (pdfName.isNotEmpty && clash != null && clash != pdfName) {
-        issues.add(SchemaIssue(field.id, SchemaProblem.duplicateName, pdfName));
-      } else if (pdfName.isNotEmpty) {
-        // Grouped fields key on the group so siblings do not report each other.
-        seenNames[pdfName] =
-            registry[field.typeId].isGrouped ? pdfName : field.id;
+      final grouped = registry[field.typeId].isGrouped;
+      final pdfName = grouped ? field.group : field.name;
+      if (!isValidPdfFieldName(pdfName)) {
+        issues.add(SchemaIssue(field.id, SchemaProblem.invalidName, pdfName));
+      } else if (seenNames.containsKey(pdfName)) {
+        if (!(grouped && seenNames[pdfName]!)) {
+          issues.add(SchemaIssue(field.id, SchemaProblem.duplicateName, pdfName));
+        }
+      } else {
+        seenNames[pdfName] = grouped;
+      }
+      final pattern = field.validation.pattern;
+      if (pattern != null && pattern.isNotEmpty && !_compiles(pattern)) {
+        issues.add(SchemaIssue(field.id, SchemaProblem.invalidPattern, pattern));
       }
     }
     return issues;
@@ -123,8 +160,8 @@ class FormRuntime {
         final calc = field.calculation;
         if (calc == null || calc.isEmpty) continue;
         final computed = calc.evaluate(result);
-        if (computed == null) continue;
-        final text = _format(computed);
+        // No inputs left: the total is empty rather than whatever it last showed.
+        final text = computed == null ? '' : _format(computed);
         if (result[field.id] != text) {
           result[field.id] = text;
           changed = true;
@@ -148,7 +185,11 @@ class FormRuntime {
   List<ValidationIssue> validate(Map<String, String> values) {
     final issues = <ValidationIssue>[];
     for (final field in visibleFields(values)) {
-      final raw = (values[field.id] ?? '').trim();
+      var raw = (values[field.id] ?? '').trim();
+      // An unticked box or an unanswered radio group holds "Off", which is not an answer.
+      if (raw == 'Off' && (field.typeId == FieldTypes.checkbox || field.typeId == FieldTypes.radio)) {
+        raw = '';
+      }
       final rules = field.validation;
 
       if (field.required && raw.isEmpty) {
@@ -168,14 +209,13 @@ class FormRuntime {
       }
       if (rules.pattern != null && rules.pattern!.isNotEmpty) {
         // A malformed rule must not take the form down with it.
-        final regex = RegExp(rules.pattern!);
-        if (!regex.hasMatch(raw)) {
+        if (_compiles(rules.pattern!) && !RegExp(rules.pattern!).hasMatch(raw)) {
           issues.add(ValidationIssue(field.id, ValidationProblem.pattern));
           continue;
         }
       }
       if (field.format == TextFormat.number) {
-        final parsed = num.tryParse(raw);
+        final parsed = parseFormNumber(raw);
         if (parsed == null) {
           issues.add(ValidationIssue(field.id, ValidationProblem.notANumber));
           continue;
@@ -194,6 +234,15 @@ class FormRuntime {
       }
     }
     return issues;
+  }
+
+  static bool _compiles(String pattern) {
+    try {
+      RegExp(pattern);
+      return true;
+    } on FormatException {
+      return false;
+    }
   }
 
   /// Deliberately loose: an address with one @ and a dotted domain. Stricter rules reject

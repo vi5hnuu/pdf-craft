@@ -2,6 +2,8 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:pdf_craft/singletons/full_screen_ad_policy.dart';
 import 'package:pdf_craft/singletons/logger_singleton.dart';
 import 'package:pdf_craft/singletons/pro_service.dart';
+import 'package:pdf_craft/singletons/ads_bootstrap.dart';
+import 'package:pdf_craft/utils/ad_retry.dart';
 import 'package:pdf_craft/utils/ad_units.dart';
 
 /// Manages the lifecycle of a single App Open ad.
@@ -22,6 +24,7 @@ class AppOpenAdManager {
   AppOpenAd? _cachedAd;
   DateTime? _loadedAt;
   bool _isLoading = false;
+  late final AdRetry _retry = AdRetry(loadAd);
   bool _isShowingAd = false;
 
   static final AppOpenAdManager _instance = AppOpenAdManager._();
@@ -41,7 +44,7 @@ class AppOpenAdManager {
   /// ad is already cached. Requires MobileAds to be initialized first.
   void loadAd() {
     if (ProService().isPro) return; // Pro users never see app-open ads, so don't request them
-    if (_isLoading || _isAdAvailable) return;
+    if (!AdsBootstrap.ready || _isLoading || _isAdAvailable) return;
     _isLoading = true;
     AppOpenAd.load(
       adUnitId: _adUnitId,
@@ -51,6 +54,7 @@ class AppOpenAdManager {
       ]),
       adLoadCallback: AppOpenAdLoadCallback(
         onAdLoaded: (ad) {
+          _retry.reset();
           _cachedAd = ad;
           _loadedAt = DateTime.now();
           _isLoading = false;
@@ -58,6 +62,7 @@ class AppOpenAdManager {
         onAdFailedToLoad: (error) {
           _isLoading = false;
           LoggerSingleton().logger.e('App open ad failed to load: $error');
+          _retry.scheduleRetry();
         },
       ),
     );

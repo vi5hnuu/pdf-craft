@@ -112,6 +112,45 @@ void main() {
       expect(issues.single.target, 'account_type');
     });
 
+    test('a radio group listed before a text field of the same name is reported', () {
+      final schema = FormSchema(fields: [
+        FormFieldModel(
+          id: 'f2',
+          typeId: FieldTypes.radio,
+          page: 1,
+          rect: const FractionalRect(0, 0.1, 0.02, 0.02),
+          name: 'opt_1',
+          group: 'acct',
+        ),
+        num_('f1', 'acct'),
+      ]);
+      final issues = FormRuntime(schema).integrityIssues(FieldTypeRegistry(builtinFieldTypes));
+      expect(issues.single.problem, SchemaProblem.duplicateName);
+    });
+
+    test('names with a period or nothing at all are blocked', () {
+      final schema = FormSchema(fields: [num_('f1', 'a.b'), num_('f2', ' ')]);
+      final issues = FormRuntime(schema).integrityIssues(FieldTypeRegistry(builtinFieldTypes));
+      expect(issues.map((i) => i.problem), everyElement(SchemaProblem.invalidName));
+      expect(issues.length, 2);
+      expect(issues.first.problem.blocksCreate, isTrue);
+    });
+
+    test('an invalid pattern is reported and does not throw at fill time', () {
+      final field = FormFieldModel(
+        id: 'f1',
+        typeId: FieldTypes.text,
+        page: 1,
+        rect: const FractionalRect(0, 0, 0.2, 0.05),
+        name: 'pin',
+        validation: const FieldValidation(pattern: '([0-9'),
+      );
+      final runtime = FormRuntime(FormSchema(fields: [field]));
+      expect(runtime.integrityIssues(FieldTypeRegistry(builtinFieldTypes)).single.problem,
+          SchemaProblem.invalidPattern);
+      expect(runtime.validate({'f1': '123'}), isEmpty);
+    });
+
     test('options in one radio group do not report each other', () {
       FormFieldModel option(String id, String name) => FormFieldModel(
             id: id,
@@ -202,5 +241,19 @@ void main() {
     expect(decoded.title, 'Invoice');
     expect(decoded.updatedAt, DateTime.utc(2026, 9, 16, 12));
     expect(decoded.recipients.single.name, 'Signer');
+  });
+
+  test('a required checkbox left Off is reported, and grouped numbers count', () {
+    final box = FormFieldModel(
+      id: 'agree', typeId: FieldTypes.checkbox, page: 1,
+      rect: const FractionalRect(0, 0, 0.02, 0.02), name: 'agree', required: true);
+    final a = FormFieldModel(
+      id: 'a', typeId: FieldTypes.number, page: 1,
+      rect: const FractionalRect(0, 0, 0.2, 0.05), name: 'a', format: TextFormat.number);
+    final total = num_('t', 'total', calc: const Calculation(fields: [FieldRef('a')]));
+    final runtime = FormRuntime(FormSchema(fields: [box, a, total]));
+    expect(runtime.validate({'agree': 'Off', 'a': '1,000'}).single.fieldId, 'agree');
+    expect(runtime.applyCalculations({'a': '1,000'})['t'], '1000');
+    expect(runtime.applyCalculations({'a': '', 't': '5'})['t'], '');
   });
 }

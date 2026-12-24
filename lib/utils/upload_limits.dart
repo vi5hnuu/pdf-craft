@@ -26,6 +26,10 @@ class UploadViolation {
 class UploadLimits {
   UploadLimits._();
 
+  /// Files per request the server accepts (`app.upload.max-files`). Selecting more uploaded
+  /// everything and was then refused.
+  static const int maxFiles = 50;
+
   /// Total size of [files] in bytes. Unreadable files count as 0 (the server will decide).
   static int totalBytes(List<File>? files) {
     if (files == null || files.isEmpty) return 0;

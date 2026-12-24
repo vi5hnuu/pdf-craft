@@ -5,6 +5,7 @@ import 'package:pdf_craft/pages/form-editor/field_inspector.dart';
 import 'package:pdf_craft/pages/form-editor/field_list_sheet.dart';
 import 'package:pdf_craft/pages/form-editor/field_appearance_painter.dart';
 import 'package:pdf_craft/pages/form-editor/form_field_type.dart';
+import 'package:pdf_craft/pages/form-editor/group_styles.dart';
 import 'package:pdf_craft/pages/form-editor/field_type_change.dart' show typeChangeGroups;
 
 import 'package:flutter/material.dart';
@@ -27,6 +28,10 @@ import 'package:pdf_craft/services/forms/form_draft_store.dart';
 import 'package:pdfx/pdfx.dart';
 import 'package:pdf_craft/theme/app_radius.dart';
 import 'package:pdf_craft/widgets/tool_pane.dart';
+import 'package:pdf_craft/widgets/tool_error_state.dart';
+import 'package:pdf_craft/pages/form-editor/existing_form_import.dart';
+import 'package:pdf_craft/models/request/get_form_fields.dart';
+import 'package:pdf_craft/singletons/notification_service.dart';
 
 
 
@@ -49,11 +54,30 @@ class _FormEditorViewState extends State<FormEditorView>
   PdfPageImage? _pageImage;
   bool _loadingPage = true;
 
+  /// The page that could not be rendered, so Retry asks for that page rather than the one
+  /// still shown; null when nothing failed. The spinner used to spin forever.
+  int? _failedPage;
+
+  /// The layout is the document's own form loaded for editing, so Create replaces that form.
+  bool _replacesExisting = false;
+
+  /// The document seems to carry a form the author has not loaded; offers to load it.
+  bool _offerImport = false;
+
   final Map<int, List<EditorField>> _pageFields = {};
   final Map<int, Size> _pagePoints = {};
   List<EditorField> get _fields => _pageFields[_currentPage] ??= [];
 
-  String? _selectedId;
+  String? _selectedIdValue;
+  String? get _selectedId => _selectedIdValue;
+
+  /// Changing the selection ends any run of coalesced edits, so typing into a field after
+  /// coming back to it is its own undo step.
+  set _selectedId(String? id) {
+    if (id != _selectedIdValue) _lastUndoKey = null;
+    _selectedIdValue = id;
+  }
+
   int _autoName = 1;
 
   /// Snapshots of the whole layout, newest last.
@@ -61,8 +85,17 @@ class _FormEditorViewState extends State<FormEditorView>
   /// Placing and dragging fields is fiddly on a phone and a mistaken delete used to mean
   /// re-placing the field by hand. Encoded schemas are cheap and avoid any risk of the
   /// snapshot sharing mutable state with the live fields.
-  final List<Map<String, Object?>> _undoStack = [];
+  final List<_Snapshot> _undoStack = [];
+  final List<_Snapshot> _redoStack = [];
   static const _maxUndo = 30;
+
+  /// What the last snapshot was taken for, so a run of edits to one thing (typing a name,
+  /// tapping the nudge pad) is a single undo step instead of one per keystroke.
+  String? _lastUndoKey;
+
+  /// Writes the draft shortly after each change. Saving only in dispose lost everything when
+  /// the system killed the app in the background.
+  Timer? _draftSaveTimer;
 
   /// How far the canvas can be zoomed. A 12pt box is about 6 logical pixels at fit scale on a
   /// phone, so the old 5x ceiling left the author aiming at something they could not see.
@@ -91,12 +124,25 @@ class _FormEditorViewState extends State<FormEditorView>
   /// with the aids on, check the result with them off, without leaving the screen.
   bool _previewMode = false;
 
+  /// Unsnapped position of the field being dragged, so snapping does not make it sticky:
+  /// each update moves this, and the field is placed at its snapped version.
+  Rect? _dragRaw;
+  Offset? _lastLongPress;
+
+  /// Alignment lines shown while a dragged field is snapped to them, in page fractions.
+  List<double> _guideXs = const [];
+  List<double> _guideYs = const [];
+
+  /// Snap distance and tap slop, in logical pixels on screen.
+  static const double _snapPx = 6;
+  static const double _tapSlopPx = 12;
+
   @override
   void initState() {
     super.initState();
     // Every other screen using this mixin clears its key on entry; without it a previous
     // run's done/error state is still in the bloc and the editor reacts to it on open.
-    resetToolState([HttpStates.createForm]);
+    resetToolState([HttpStates.createForm, HttpStates.formEditorFields, HttpStates.detectFormFields]);
     AdsSingleton().dispatch(LoadInterstitialAd());
     _open();
   }
@@ -111,21 +157,27 @@ class _FormEditorViewState extends State<FormEditorView>
     final draft = await store.load(widget.file.path);
     if (draft == null || draft.fields.isEmpty || !mounted) return;
 
+    // Not dismissible: a stray tap outside or a back press would otherwise read as
+    // "start fresh" and delete the draft.
     final restore = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(L10n.of(ctx).formDraftFoundTitle),
-        content: Text(L10n.of(ctx).formDraftFoundBody(draft.fields.length)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(L10n.of(ctx).formDraftStartFresh),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(L10n.of(ctx).formDraftRestore),
-          ),
-        ],
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: Text(L10n.of(ctx).formDraftFoundTitle),
+          content: Text(L10n.of(ctx).formDraftFoundBody(draft.fields.length)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(L10n.of(ctx).formDraftStartFresh),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(L10n.of(ctx).formDraftRestore),
+            ),
+          ],
+        ),
       ),
     );
     if (!mounted) return;
@@ -155,50 +207,9 @@ class _FormEditorViewState extends State<FormEditorView>
           orElse: () => FieldType.text,
         );
         if (type.wire != f.typeId) continue;
-        _pageFields.putIfAbsent(f.page, () => []).add(
-              EditorField(type: type, rect: Rect.fromLTWH(f.rect.left, f.rect.top, f.rect.width, f.rect.height), name: f.name)
-                ..value = f.value
-                ..options = List<String>.from(f.options)
-                ..group = f.group
-                ..exportValue = f.exportValue
-                ..fontSize = f.fontSize
-                ..required = f.required
-                ..checked = f.checked
-                ..label = f.label
-                ..labelSize = f.labelSize
-                ..decimalPlaces = f.decimalPlaces
-                ..groupDigits = f.groupDigits
-                ..labelPosition = f.labelPosition
-                ..tooltip = f.tooltip
-                ..readOnly = f.readOnly
-                ..maxLength = f.maxLength ?? 0
-                ..comb = f.comb
-                ..alignment = f.alignment
-                ..multiSelect = f.multiSelect
-                ..validationPattern = f.validation.pattern ?? ''
-                ..minValue = f.validation.min?.toString() ?? ''
-                ..maxValue = f.validation.max?.toString() ?? ''
-                ..minLength = f.validation.minLength?.toString() ?? ''
-                ..dateFormat = f.dateFormat.isEmpty ? 'dd/mm/yyyy' : f.dateFormat
-                ..conditionRef = f.condition?.parent
-                ..conditionField = f.condition == null
-                    ? ''
-                    : _nameForId(schema, f.condition!.parent)
-                ..conditionOperator = f.condition?.operator ?? engine.ConditionOperator.equals
-                ..conditionValue = f.condition?.value ?? ''
-                ..calcFunction = f.calculation?.function ?? engine.CalculationFunction.sum
-                ..calcRefs = List<engine.FieldRef>.from(
-                    f.calculation?.fields ?? const <engine.FieldRef>[])
-                ..calcFields = (f.calculation?.fields ?? const <engine.FieldRef>[])
-                    .map((r) => _nameForId(schema, r))
-                    .join(', ')
-                ..appearance = f.appearance
-                ..behaviour = f.behaviour
-                ..optionValues = List<String>.from(f.optionValues)
-                ..buttonAction = f.buttonAction.isEmpty ? 'reset' : f.buttonAction
-                ..buttonTarget = f.buttonTarget
-                ..caption = f.caption,
-            );
+        _pageFields
+            .putIfAbsent(f.page, () => [])
+            .add(EditorField.fromModel(f, type, (r) => _nameForId(schema, r)));
       }
       // Restart auto-naming past anything the draft already used, so the next placed field
       // cannot collide with a restored one and trip the duplicate-name check on Create.
@@ -229,23 +240,43 @@ class _FormEditorViewState extends State<FormEditorView>
       // Only after the first page is measured: restoring needs the page size to
       // be known so fractional rects land in the right place.
       await _restoreDraft();
+      final store = _drafts;
+      if (store != null && _totalFields > 0) {
+        _replacesExisting = await store.replacesExisting(widget.file.path);
+      } else if (await ExistingFormImport.mayHaveForm(widget.file)) {
+        if (mounted) setState(() => _offerImport = true);
+      }
     } catch (_) {
-      if (mounted) setState(() => _loadingPage = false);
+      if (mounted) {
+        setState(() {
+          _loadingPage = false;
+          _failedPage = 1;
+        });
+      }
     }
   }
 
   Future<void> _loadPage(int pageNo) async {
     if (_doc == null) return;
-    setState(() => _loadingPage = true);
+    setState(() {
+      _loadingPage = true;
+      _failedPage = null;
+    });
     try {
-      final page = await _doc!.getPage(pageNo);
-      _pagePoints[pageNo] = Size(page.width, page.height);
-      final img = await page.render(
-        width: page.width * 2,
-        height: page.height * 2,
-        format: PdfPageImageFormat.jpeg,
-      );
-      await page.close();
+      final doc = _doc!;
+      final img = await _onPage(() async {
+        final page = await doc.getPage(pageNo);
+        _pagePoints[pageNo] = Size(page.width, page.height);
+        try {
+          return await page.render(
+            width: page.width * 2,
+            height: page.height * 2,
+            format: PdfPageImageFormat.jpeg,
+          );
+        } finally {
+          await page.close();
+        }
+      });
       if (!mounted) return;
       setState(() {
         _pageImage = img;
@@ -255,8 +286,81 @@ class _FormEditorViewState extends State<FormEditorView>
         _tc.value = Matrix4.identity();
       });
     } catch (_) {
-      if (mounted) setState(() => _loadingPage = false);
+      if (mounted) {
+        setState(() {
+          _loadingPage = false;
+          _failedPage = pageNo;
+        });
+      }
     }
+  }
+
+  /// Tail of the queue that runs page access one task at a time. pdfx pages opened
+  /// concurrently on one document race, so measuring in the background while a page renders
+  /// could fail either.
+  Future<void> _pageQueue = Future.value();
+
+  Future<T> _onPage<T>(Future<T> Function() task) {
+    final result = _pageQueue.then((_) => task());
+    _pageQueue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  /// Measures [pages] (every page when null) that have not been measured yet. A field on an
+  /// unmeasured page cannot be converted to points, so Create would leave it out.
+  Future<void> _measurePages([Iterable<int>? pages]) async {
+    final doc = _doc;
+    if (doc == null) return;
+    for (final n in pages ?? [for (var n = 1; n <= _totalPages; n++) n]) {
+      if (_pagePoints.containsKey(n)) continue;
+      await _onPage(() async {
+        final page = await doc.getPage(n);
+        _pagePoints[n] = Size(page.width, page.height);
+        await page.close();
+      });
+    }
+  }
+
+  /// Measures every page after fields arrive from the server. A failure is left for Create,
+  /// which measures the pages it needs again and reports it there.
+  Future<void> _measureAllPagesQuietly() async {
+    try {
+      await _measurePages();
+    } catch (_) {}
+  }
+
+  /// Places a copy of [source] at the same spot on every other page.
+  ///
+  /// For what a form repeats on each page — name, date, initials. Each copy gets its own name,
+  /// so the copies hold separate values; a shared name would link them into one field.
+  Future<void> _copyToAllPages(EditorField source) async {
+    if (_totalPages < 2) return;
+    try {
+      await _measurePages();
+    } catch (_) {
+      NotificationService.showSnackbar(text: L10n.current.formCopyToPagesFailed);
+      return;
+    }
+    if (!mounted) return;
+    _pushUndo();
+    final taken = _pageFields.values.expand((l) => l).map((f) => f.name).toSet();
+    var copies = 0;
+    setState(() {
+      for (var n = 1; n <= _totalPages; n++) {
+        if (n == _currentPage) continue;
+        var name = '${source.name}_p$n';
+        while (taken.contains(name)) {
+          name = '${source.type.wire}_${_autoName++}';
+        }
+        taken.add(name);
+        final copy = source.copyAs(rect: source.rect, name: name);
+        if (copy.group.isNotEmpty) copy.group = '${source.group}_p$n';
+        _pageFields.putIfAbsent(n, () => []).add(copy);
+        copies++;
+      }
+    });
+    NotificationService.showSnackbar(
+        text: L10n.current.formCopiedToPages(copies), kind: SnackKind.success);
   }
 
   // ── Points ────────────────────────────────────────────────────────────────────
@@ -330,25 +434,12 @@ class _FormEditorViewState extends State<FormEditorView>
 
   int get _totalFields => _pageFields.values.fold(0, (a, b) => a + b.length);
 
-  /// Adds a field of [type] near the page centre, cascaded so successive fields
-  /// don't stack exactly on top of one another, then selects it.
-  /// Resolves a field name typed in the inspector to that field's id.
-  ///
-  /// Falls back to the name itself when nothing matches, so a rule typed before its target
-  /// exists is preserved and reported as dangling rather than silently discarded.
-  String _idForName(String name) {
-    for (final pageFields in _pageFields.values) {
-      for (final field in pageFields) {
-        if (field.name == name) return field.id;
-      }
-    }
-    return name;
-  }
-
-  /// The display name for a stored reference, for showing in the inspector.
+  /// The display name for a stored reference: the PDF name, so a radio option shows its group.
   String _nameForId(engine.FormSchema schema, engine.FieldRef ref) {
     for (final field in schema.fields) {
-      if (field.id == ref.id) return field.name;
+      if (field.id == ref.id) {
+        return formFieldTypes[field.typeId].isGrouped ? field.group : field.name;
+      }
     }
     return ref.name ?? ref.id; // deleted target: show what it used to be
   }
@@ -365,85 +456,218 @@ class _FormEditorViewState extends State<FormEditorView>
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => FieldListSheet(
-        fields: List<EditorField>.from(_fields),
-        selectedId: _selectedId,
-        groupColor: _groupColor,
-        groupLetter: _groupLetter,
-        onSelect: (f) => setState(() => _selectedId = f.id),
-        onReorder: (oldIndex, newIndex) {
-          _pushUndo();
-          setState(() {
-            final moved = _fields.removeAt(oldIndex);
-            _fields.insert(newIndex, moved);
-          });
-        },
+      // Rebuilt from the live list after each change; a copy taken once snapped rows back
+      // after a drag, and the next drag then moved the wrong field.
+      builder: (_) => StatefulBuilder(
+        builder: (context, setSheet) => FieldListSheet(
+          fields: List<EditorField>.from(_fields),
+          selectedId: _selectedId,
+          groupColor: _groupColor,
+          groupLetter: _groupLetter,
+          onSelect: (f) => setState(() => _selectedId = f.id),
+          onReorder: (oldIndex, newIndex) {
+            _pushUndo();
+            setState(() {
+              final moved = _fields.removeAt(oldIndex);
+              _fields.insert(newIndex, moved);
+            });
+            setSheet(() {});
+          },
+          onSortByPosition: () {
+            _pushUndo();
+            setState(_sortFieldsByPosition);
+            setSheet(() {});
+          },
+        ),
       ),
     );
   }
 
-  /// Records the current layout so the next change can be undone.
-  void _pushUndo() {
-    _undoStack.add(const engine.SchemaCodec().encode(_toSchema()));
-    if (_undoStack.length > _maxUndo) _undoStack.removeAt(0);
+  /// Orders this page's fields as they are read: top to bottom, left to right within a row.
+  ///
+  /// List order is the PDF's tab order. Fields whose tops are within half the shorter one's
+  /// height of each other count as one row, so a row of slightly misaligned boxes still reads
+  /// left to right.
+  void _sortFieldsByPosition() {
+    _fields.sort((a, b) {
+      final rowTolerance = math.min(a.rect.height, b.rect.height) / 2;
+      if ((a.rect.top - b.rect.top).abs() > rowTolerance) {
+        return a.rect.top.compareTo(b.rect.top);
+      }
+      return a.rect.left.compareTo(b.rect.left);
+    });
   }
 
-  void _undo() {
-    if (_undoStack.isEmpty) return;
-    final previous = _undoStack.removeLast();
-    _applySchema(const engine.SchemaCodec().decode(previous));
+  /// Records the current layout so the next change can be undone.
+  ///
+  /// Consecutive calls with the same non-null [coalesceKey] keep the first snapshot only. Only
+  /// continuous input (typing, the nudge pad) passes one; a tap is always its own step.
+  void _pushUndo({String? coalesceKey}) {
+    _scheduleDraftSave();
+    if (coalesceKey != null && coalesceKey == _lastUndoKey) return;
+    _lastUndoKey = coalesceKey;
+    _undoStack.add(_snapshot());
+    if (_undoStack.length > _maxUndo) _undoStack.removeAt(0);
+    _redoStack.clear();
+  }
+
+  _Snapshot _snapshot() => (
+        schema: const engine.SchemaCodec().encode(_toSchema()),
+        replacesExisting: _replacesExisting,
+      );
+
+  void _undo() => _step(from: _undoStack, to: _redoStack);
+
+  void _redo() => _step(from: _redoStack, to: _undoStack);
+
+  void _step({required List<_Snapshot> from, required List<_Snapshot> to}) {
+    if (from.isEmpty) return;
+    to.add(_snapshot());
+    _lastUndoKey = null;
+    final target = from.removeLast();
+    // Undoing "Edit existing" must also drop the replace flag, or Create would delete the
+    // document's original form while building only the fields placed by hand.
+    _replacesExisting = target.replacesExisting;
+    _applySchema(const engine.SchemaCodec().decode(target.schema));
     setState(() => _selectedId = null);
+    _scheduleDraftSave();
+  }
+
+  void _scheduleDraftSave() {
+    _draftSaveTimer?.cancel();
+    _draftSaveTimer = Timer(const Duration(seconds: 2), _saveDraft);
+  }
+
+  void _saveDraft() {
+    final store = _drafts;
+    if (store != null) {
+      unawaited(store.save(widget.file.path, _toSchema(), replacesExisting: _replacesExisting));
+    }
+  }
+
+  Future<void> _loadExistingFields() async {
+    setState(() => _offerImport = false);
+    final upload = await readForUpload(widget.file);
+    if (upload == null || !mounted) return;
+    runTool((token) => GetFormFieldsEvent(
+          getFormFields: GetFormFields(file: upload),
+          stateKey: HttpStates.formEditorFields,
+          cancelToken: token,
+        ));
+  }
+
+  Future<void> _detectFields() async {
+    final upload = await readForUpload(widget.file);
+    if (upload == null || !mounted) return;
+    runTool((token) => DetectFormFieldsEvent(file: GetFormFields(file: upload), cancelToken: token));
+  }
+
+  /// Adds the server's suggestions as one undo step, skipping any that overlap a field already
+  /// placed and renaming any whose name is taken.
+  void _onDetectedFields(List raw) {
+    final suggested = ExistingFormImport.fromJson(
+        raw.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList());
+    final accepted = {
+      for (final e in suggested.entries)
+        e.key: [
+          for (final f in e.value)
+            if (!(_pageFields[e.key] ?? const []).any((p) => p.rect.overlaps(f.rect))) f,
+        ],
+    };
+    final added = accepted.values.fold(0, (n, l) => n + l.length);
+    if (added > 0) {
+      _avoidNameClashes(accepted.values.expand((l) => l));
+      _pushUndo();
+      setState(() {
+        accepted.forEach((page, fields) => _pageFields.putIfAbsent(page, () => []).addAll(fields));
+      });
+      unawaited(_measureAllPagesQuietly());
+    }
+    NotificationService.showSnackbar(
+      text: added == 0 ? L10n.current.formDetectNone : L10n.current.formDetected(added),
+      kind: added == 0 ? SnackKind.info : SnackKind.success,
+    );
+  }
+
+  /// Renames [incoming] fields whose name or group is already used by a placed field.
+  ///
+  /// A group is renamed once for all of its options, so a radio group arriving with the same
+  /// name as one already placed stays one group rather than merging into the other.
+  void _avoidNameClashes(Iterable<EditorField> incoming) {
+    final placed = _pageFields.values.expand((l) => l);
+    final taken = {
+      for (final f in placed) f.name,
+      for (final f in placed)
+        if (f.group.isNotEmpty) f.group,
+    };
+    final groups = <String, String>{};
+    for (final f in incoming) {
+      if (f.group.isNotEmpty) {
+        f.group = groups.putIfAbsent(f.group, () => ExistingFormImport.uniqueName(f.group, taken));
+      }
+      f.name = ExistingFormImport.uniqueName(f.name, taken);
+    }
+  }
+
+  void _onExistingFields(List raw) {
+    final imported = ExistingFormImport.fromJson(
+        raw.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList());
+    if (imported.isEmpty) {
+      NotificationService.showSnackbar(text: L10n.current.formNoExistingFields, kind: SnackKind.info);
+      return;
+    }
+    _avoidNameClashes(imported.values.expand((l) => l));
+    _pushUndo();
+    setState(() {
+      imported.forEach((page, fields) => _pageFields.putIfAbsent(page, () => []).addAll(fields));
+      _replacesExisting = true;
+      _autoName = 1 + _highestAutoNameIn(_toSchema());
+    });
+    unawaited(_measureAllPagesQuietly());
+    NotificationService.showSnackbar(
+        text: L10n.current.formLoadedExisting(imported.values.fold(0, (a, l) => a + l.length)),
+        kind: SnackKind.success);
   }
 
   /// Copies the selected field, offset slightly so the copy is visibly separate.
+  ///
+  /// A radio option's copy joins its group as a new option: a straight copy shared the
+  /// original's on-state, so the two options could only ever be selected together.
   void _duplicate(EditorField source) {
     _pushUndo();
-    final copy = EditorField(
-      type: source.type,
-      rect: Rect.fromLTWH(
-        (source.rect.left + 0.02).clamp(0.0, 1 - source.rect.width),
-        (source.rect.top + 0.02).clamp(0.0, 1 - source.rect.height),
-        source.rect.width,
-        source.rect.height,
-      ),
-      name: '${source.type.wire}_${_autoName++}',
-    )
-      ..value = source.value
-      ..options = List<String>.from(source.options)
-      ..group = source.group
-      ..fontSize = source.fontSize
-      ..required = source.required
-      ..checked = source.checked
-      ..label = source.label
-      ..labelSize = source.labelSize
-      ..labelPosition = source.labelPosition
-      ..decimalPlaces = source.decimalPlaces
-      ..groupDigits = source.groupDigits
-      ..tooltip = source.tooltip
-      ..readOnly = source.readOnly
-      ..maxLength = source.maxLength
-      ..comb = source.comb
-      ..alignment = source.alignment
-      ..multiSelect = source.multiSelect
-      ..validationPattern = source.validationPattern
-      ..minValue = source.minValue
-      ..maxValue = source.maxValue
-      ..minLength = source.minLength
-      ..dateFormat = source.dateFormat
-      ..exportValue = source.exportValue
-      ..conditionField = source.conditionField
-      ..conditionOperator = source.conditionOperator
-      ..conditionValue = source.conditionValue
-      // The refs, not just the display strings. `_toSchema` serialises conditionRef/calcRefs;
-      // copying only the typed names left the duplicate with a rule that pointed at nothing, so
-      // its visibility condition and calculation quietly stopped working.
-      ..conditionRef = source.conditionRef
-      ..calcFunction = source.calcFunction
-      ..calcRefs = List<engine.FieldRef>.from(source.calcRefs)
-      ..calcFields = source.calcFields;
+    final rect = Rect.fromLTWH(
+      (source.rect.left + 0.02).clamp(0.0, 1 - source.rect.width),
+      (source.rect.top + 0.02).clamp(0.0, 1 - source.rect.height),
+      source.rect.width,
+      source.rect.height,
+    );
+    final EditorField copy;
+    if (source.type.isGrouped) {
+      final n = _nextOptionNumber(source.group);
+      copy = source.copyAs(rect: rect, name: '${source.group}_$n')
+        ..exportValue = 'option_$n'
+        ..checked = false;
+    } else {
+      copy = source.copyAs(rect: rect, name: '${source.type.wire}_${_autoName++}');
+    }
     setState(() {
       _fields.add(copy);
       _selectedId = copy.id;
+    });
+  }
+
+  void _delete(EditorField f) {
+    _pushUndo();
+    setState(() {
+      _fields.remove(f);
+      _selectedId = null;
+      if (!f.type.isGrouped) return;
+      final all = _pageFields.values.expand((l) => l);
+      final survivor = all.where((o) => o.type.isGrouped && o.group == f.group).firstOrNull;
+      if (survivor == null) return;
+      for (final o in all) {
+        o.repointRefs(f.id, survivor.id);
+      }
     });
   }
 
@@ -518,6 +742,17 @@ class _FormEditorViewState extends State<FormEditorView>
     });
   }
 
+  /// The lowest option number not already used by [group]'s names or on-states. Counting
+  /// siblings reused a number after a deletion, giving two options one PDF name or one on-state.
+  int _nextOptionNumber(String group) {
+    final siblings = _pageFields.values.expand((l) => l).where((f) => f.group == group).toList();
+    var n = siblings.length + 1;
+    while (siblings.any((f) => f.name == '${group}_$n' || f.exportValue == 'option_$n')) {
+      n++;
+    }
+    return n;
+  }
+
   /// Adds another option to [source]'s group, placed just below it.
   ///
   /// This is what makes a grouped question workable on a real document: the options of one
@@ -525,7 +760,7 @@ class _FormEditorViewState extends State<FormEditorView>
   /// label — so a new option is created linked but free, and the author drags it into place.
   void _addOptionToGroup(EditorField source) {
     _pushUndo();
-    final existing = _fields.where((f) => f.group == source.group).length;
+    final n = _nextOptionNumber(source.group);
     final copy = EditorField(
       type: source.type,
       rect: Rect.fromLTWH(
@@ -534,10 +769,12 @@ class _FormEditorViewState extends State<FormEditorView>
         source.rect.width,
         source.rect.height,
       ),
-      name: '${source.group}_${existing + 1}',
+      name: '${source.group}_$n',
     )
       ..group = source.group
-      ..exportValue = 'option_${existing + 1}'
+      // Only a radio's on-state distinguishes its options; a checkbox keeps the "Yes" every
+      // other checkbox exports, which is what fill tools send when ticking it.
+      ..exportValue = source.type.isGrouped ? 'option_$n' : ''
       // A new option starts unlabelled rather than inheriting the sibling's caption, which
       // would put "Savings" beside every circle in the group.
       ..labelSize = source.labelSize
@@ -637,11 +874,18 @@ class _FormEditorViewState extends State<FormEditorView>
               switch (v) {
                 case 'undo':
                   _undo();
+                case 'redo':
+                  _redo();
                 case 'fields':
                   _showFieldList();
                 case 'duplicate':
                   final selected = _fields.where((f) => f.id == _selectedId).firstOrNull;
                   if (selected != null) _duplicate(selected);
+                case 'detect':
+                  _detectFields();
+                case 'copyToPages':
+                  final selected = _fields.where((f) => f.id == _selectedId).firstOrNull;
+                  if (selected != null) _copyToAllPages(selected);
                 case 'fit':
                   setState(() => _tc.value = Matrix4.identity());
               }
@@ -654,6 +898,23 @@ class _FormEditorViewState extends State<FormEditorView>
                   const Icon(Icons.undo, size: 20),
                   const SizedBox(width: 12),
                   Text(L10n.of(context).undoAction),
+                ]),
+              ),
+              PopupMenuItem(
+                value: 'redo',
+                enabled: _redoStack.isNotEmpty,
+                child: Row(children: [
+                  const Icon(Icons.redo, size: 20),
+                  const SizedBox(width: 12),
+                  Text(L10n.of(context).redo),
+                ]),
+              ),
+              PopupMenuItem(
+                value: 'detect',
+                child: Row(children: [
+                  const Icon(Icons.auto_fix_high_outlined, size: 20),
+                  const SizedBox(width: 12),
+                  Text(L10n.of(context).formDetectFields),
                 ]),
               ),
               PopupMenuItem(
@@ -673,6 +934,17 @@ class _FormEditorViewState extends State<FormEditorView>
                   Text(L10n.of(context).duplicateField),
                 ]),
               ),
+              // Radio options are excluded: a copy on another page would be a one-option group.
+              if (_totalPages > 1)
+                PopupMenuItem(
+                  value: 'copyToPages',
+                  enabled: _selected != null && !_selected!.type.isGrouped,
+                  child: Row(children: [
+                    const Icon(Icons.file_copy_outlined, size: 20),
+                    const SizedBox(width: 12),
+                    Text(L10n.of(context).formCopyToAllPages),
+                  ]),
+                ),
               PopupMenuItem(
                 value: 'fit',
                 child: Row(children: [
@@ -706,10 +978,38 @@ class _FormEditorViewState extends State<FormEditorView>
         ],
       ),
       body: ToolPane(canvas: true, child: BlocConsumer<PdfBloc, PdfState>(
-        buildWhen: (p, c) => p.httpStates[HttpStates.createForm] != c.httpStates[HttpStates.createForm],
-        listenWhen: (p, c) => p.httpStates[HttpStates.createForm] != c.httpStates[HttpStates.createForm],
-        listener: (context, state) => handleToolState(
-            state.httpStates[HttpStates.createForm], successMessage: L10n.current.formCreated),
+        buildWhen: (p, c) =>
+            p.httpStates[HttpStates.createForm] != c.httpStates[HttpStates.createForm] ||
+            p.httpStates[HttpStates.detectFormFields] != c.httpStates[HttpStates.detectFormFields],
+        listenWhen: (p, c) =>
+            p.httpStates[HttpStates.createForm] != c.httpStates[HttpStates.createForm] ||
+            p.httpStates[HttpStates.formEditorFields] != c.httpStates[HttpStates.formEditorFields] ||
+            p.httpStates[HttpStates.detectFormFields] != c.httpStates[HttpStates.detectFormFields],
+        listener: (context, state) {
+          final detected = state.httpStates[HttpStates.detectFormFields];
+          if (detected?.done == true || detected?.error != null) {
+            final raw = detected?.extras?['fields'];
+            if (detected?.done == true) {
+              _onDetectedFields(raw is List ? raw : const []);
+            } else {
+              NotificationService.showSnackbar(text: detected!.error ?? L10n.current.errToolFailed);
+            }
+            resetToolState([HttpStates.detectFormFields]);
+            return;
+          }
+          final existing = state.httpStates[HttpStates.formEditorFields];
+          if (existing?.done == true || existing?.error != null) {
+            final raw = existing?.extras?['fields'];
+            if (existing?.done == true) {
+              _onExistingFields(raw is List ? raw : const []);
+            } else {
+              NotificationService.showSnackbar(text: existing!.error ?? L10n.current.errToolFailed);
+            }
+            resetToolState([HttpStates.formEditorFields]);
+            return;
+          }
+          handleToolState(state.httpStates[HttpStates.createForm], successMessage: L10n.current.formCreated);
+        },
         builder: (context, state) {
           return Stack(children: [
             // The pane's own width, not the window's: the properties panel and the palette both
@@ -725,10 +1025,30 @@ class _FormEditorViewState extends State<FormEditorView>
                 });
               }
               final canvas = Column(children: [
+                if (_offerImport)
+                  MaterialBanner(
+                    leading: const Icon(Icons.ballot_outlined),
+                    content: Text(L10n.of(context).formExistingDetected),
+                    actions: [
+                      TextButton(
+                        onPressed: () => setState(() => _offerImport = false),
+                        child: Text(L10n.of(context).formAddNewFields),
+                      ),
+                      FilledButton.tonal(
+                        onPressed: _loadExistingFields,
+                        child: Text(L10n.of(context).formEditExisting),
+                      ),
+                    ],
+                  ),
                 Expanded(
                   child: _loadingPage
                       ? const Center(child: CircularProgressIndicator())
-                      : _buildCanvasArea(theme),
+                      : _failedPage != null
+                          ? ToolErrorState(
+                              message: L10n.of(context).formPageLoadFailed,
+                              onRetry: () => _doc == null ? _open() : _loadPage(_failedPage!),
+                            )
+                          : _buildCanvasArea(theme),
                 ),
                 // Horizontal strip on a phone; a grouped column in the gutter when docked,
                 // where a scroller of eleven items is the wrong shape for 1280dp.
@@ -748,8 +1068,12 @@ class _FormEditorViewState extends State<FormEditorView>
                 ],
               ]);
             }),
-            processingOverlay(state.httpStates[HttpStates.createForm],
-                label: L10n.of(context).creatingForm),
+            if (state.httpStates[HttpStates.detectFormFields]?.loading == true)
+              processingOverlay(state.httpStates[HttpStates.detectFormFields],
+                  label: L10n.of(context).formDetecting)
+            else
+              processingOverlay(state.httpStates[HttpStates.createForm],
+                  label: L10n.of(context).creatingForm),
           ]);
         },
       )),
@@ -873,7 +1197,7 @@ class _FormEditorViewState extends State<FormEditorView>
   void _nudge(Offset deltaPoints) {
     final f = _selected;
     if (f == null) return;
-    _pushUndo();
+    _pushUndo(coalesceKey: '${f.id}:nudge');
     final r = _rectInPoints(f);
     _setRectFromPoints(f, r.translate(deltaPoints.dx, deltaPoints.dy));
     setState(() => _dragReadout = _positionLabel(f));
@@ -957,6 +1281,7 @@ class _FormEditorViewState extends State<FormEditorView>
       // coordinates to the page, and _addField had no way to see them — which is why a field
       // placed while zoomed in landed outside the viewport.
       _canvasSize = Size(dispW, dispH);
+      final styles = _groupStyles;
 
       return Center(
         child: SizedBox(
@@ -978,6 +1303,27 @@ class _FormEditorViewState extends State<FormEditorView>
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTapUp: (d) => _selectAt(d.localPosition, dispW, dispH),
+                    // A plain drag pans the page, so press-and-hold picks up any field and moves
+                    // it without selecting it first.
+                    onLongPressStart: (d) {
+                      final hit = _fieldAt(d.localPosition, dispW, dispH);
+                      if (hit == null) return;
+                      setState(() => _selectedId = hit.id);
+                      _lastLongPress = d.localPosition;
+                      _startDrag(hit);
+                    },
+                    onLongPressMoveUpdate: (d) {
+                      final f = _selected;
+                      final last = _lastLongPress;
+                      if (f == null || last == null || _dragRaw == null) return;
+                      final delta = d.localPosition - last;
+                      _lastLongPress = d.localPosition;
+                      _dragBy(f, Offset(delta.dx / dispW, delta.dy / dispH));
+                    },
+                    onLongPressEnd: (_) {
+                      _lastLongPress = null;
+                      _endDrag();
+                    },
                     child: Stack(clipBehavior: Clip.none, children: [
                       if (_pageImage != null)
                         Positioned.fill(child: Image.memory(_pageImage!.bytes, fit: BoxFit.fill)),
@@ -985,8 +1331,9 @@ class _FormEditorViewState extends State<FormEditorView>
                       // colour alone (WCAG 1.4.1) and a mistakenly shared name is visible as
                       // one box drawn around fields that were never meant to be linked.
                       if (!_previewMode)
-                        ..._groupOrder.map((g) => _groupOutline(g, dispW, dispH, theme)),
-                      ..._fields.map((f) => _fieldVisual(f, dispW, dispH, theme)),
+                        ...styles.groups.map((g) => _groupOutline(g, styles, dispW, dispH)),
+                      ..._fields.map((f) => _fieldVisual(f, styles, dispW, dispH, theme)),
+                      ..._guides(dispW, dispH, theme),
                     ]),
                   ),
                 ),
@@ -1007,62 +1354,117 @@ class _FormEditorViewState extends State<FormEditorView>
   }
 
   void _selectAt(Offset local, double dispW, double dispH) {
+    final hit = _fieldAt(local, dispW, dispH);
+    setState(() => _selectedId = hit?.id);
+  }
+
+  /// The field under a point on the canvas (scene coordinates), topmost first.
+  ///
+  /// Falls back to the nearest field within a finger's slop: at fit scale a 12pt checkbox is
+  /// about 11 pixels wide, so an exact hit test missed most taps aimed at one.
+  EditorField? _fieldAt(Offset local, double dispW, double dispH) {
     final p = Offset(local.dx / dispW, local.dy / dispH);
     for (final f in _fields.reversed) {
-      if (f.rect.contains(p)) {
-        setState(() => _selectedId = f.id);
-        return;
+      if (f.rect.contains(p)) return f;
+    }
+    final slop = _tapSlopPx / _tc.value.getMaxScaleOnAxis();
+    EditorField? nearest;
+    var best = double.infinity;
+    for (final f in _fields.reversed) {
+      final r = Rect.fromLTRB(f.rect.left * dispW, f.rect.top * dispH, f.rect.right * dispW,
+          f.rect.bottom * dispH);
+      final dx = math.max(0.0, math.max(r.left - local.dx, local.dx - r.right));
+      final dy = math.max(0.0, math.max(r.top - local.dy, local.dy - r.bottom));
+      final d = math.sqrt(dx * dx + dy * dy);
+      if (d <= slop && d < best) {
+        best = d;
+        nearest = f;
       }
     }
-    setState(() => _selectedId = null);
+    return nearest;
   }
 
-  /// Distinct colours for grouped fields.
-  ///
-  /// Chosen to stay legible over a white page and to remain distinguishable for the common
-  /// forms of colour blindness (blue/orange/purple/teal carry different lightness as well as
-  /// hue). Colour alone is never the only cue — every grouped field also carries the group's
-  /// letter, so the grouping survives a greyscale print or a colour-blind reader.
-  static const List<Color> _groupPalette = [
-    Color(0xFF1565C0), // blue
-    Color(0xFFEF6C00), // orange
-    Color(0xFF6A1B9A), // purple
-    Color(0xFF00838F), // teal
-    Color(0xFFC62828), // red
-    Color(0xFF2E7D32), // green
-    Color(0xFF4E342E), // brown
-    Color(0xFFAD1457), // pink
-  ];
+  void _startDrag(EditorField f) {
+    _pushUndo();
+    _dragRaw = f.rect;
+  }
 
-  /// Groups on the current page, in the order they first appear, so a group's colour and
-  /// letter stay put while the author works rather than shuffling on every edit.
-  List<String> get _groupOrder {
-    final seen = <String>[];
-    for (final f in _fields) {
-      if (f.type.groupable && f.group.isNotEmpty && !seen.contains(f.group)) {
-        seen.add(f.group);
+  void _endDrag() {
+    setState(() {
+      _dragRaw = null;
+      _dragReadout = null;
+      _guideXs = const [];
+      _guideYs = const [];
+    });
+    // The save scheduled when the drag started may already have run with the old position.
+    _scheduleDraftSave();
+  }
+
+  /// Moves [f] by [delta] page fractions, snapping its edges and centre to other fields on the
+  /// page and to the page centre when they come within [_snapPx] on screen.
+  void _dragBy(EditorField f, Offset delta) {
+    final raw = (_dragRaw ?? f.rect).shift(delta);
+    _dragRaw = raw;
+    final canvas = _canvasSize;
+    final scale = _tc.value.getMaxScaleOnAxis();
+    final tolX = canvas == null ? 0.0 : _snapPx / scale / canvas.width;
+    final tolY = canvas == null ? 0.0 : _snapPx / scale / canvas.height;
+    final others = _fields.where((o) => o.id != f.id).map((o) => o.rect);
+    final xs = [0.5, for (final o in others) ...[o.left, o.center.dx, o.right]];
+    final ys = [0.5, for (final o in others) ...[o.top, o.center.dy, o.bottom]];
+
+    (double, double?) snap(List<double> edges, List<double> targets, double tol) {
+      double? bestShift;
+      double? line;
+      for (final e in edges) {
+        for (final t in targets) {
+          final shift = t - e;
+          if (shift.abs() <= tol && (bestShift == null || shift.abs() < bestShift.abs())) {
+            bestShift = shift;
+            line = t;
+          }
+        }
       }
+      return (bestShift ?? 0, line);
     }
-    return seen;
+
+    final (sx, gx) = snap([raw.left, raw.center.dx, raw.right], xs, tolX);
+    final (sy, gy) = snap([raw.top, raw.center.dy, raw.bottom], ys, tolY);
+    setState(() {
+      f.rect = Rect.fromLTWH(
+        (raw.left + sx).clamp(0.0, 1 - raw.width),
+        (raw.top + sy).clamp(0.0, 1 - raw.height),
+        raw.width,
+        raw.height,
+      );
+      _guideXs = gx == null ? const [] : [gx];
+      _guideYs = gy == null ? const [] : [gy];
+      _dragReadout = _positionLabel(f);
+    });
   }
 
-  Color _groupColor(String group) {
-    final index = _groupOrder.indexOf(group);
-    return index < 0 ? Colors.grey : _groupPalette[index % _groupPalette.length];
+  /// Snap guides, drawn in scene coordinates so they track zoom.
+  List<Widget> _guides(double dispW, double dispH, ThemeData theme) {
+    final color = theme.colorScheme.tertiary;
+    final thickness = 1 / _tc.value.getMaxScaleOnAxis();
+    return [
+      for (final x in _guideXs)
+        Positioned(left: x * dispW - thickness / 2, top: 0, bottom: 0, width: thickness,
+            child: ColoredBox(color: color)),
+      for (final y in _guideYs)
+        Positioned(top: y * dispH - thickness / 2, left: 0, right: 0, height: thickness,
+            child: ColoredBox(color: color)),
+    ];
   }
 
-  /// A, B, C… for the group. Wraps to A1, B1… beyond 26 groups, which no real form reaches
-  /// but which keeps the label unambiguous if one does.
-  String _groupLetter(String group) {
-    final index = _groupOrder.indexOf(group);
-    if (index < 0) return '?';
-    final letter = String.fromCharCode(65 + (index % 26));
-    final cycle = index ~/ 26;
-    return cycle == 0 ? letter : '$letter$cycle';
-  }
+  GroupStyles get _groupStyles => GroupStyles(_fields);
+
+  Color _groupColor(String group) => _groupStyles.color(group);
+
+  String _groupLetter(String group) => _groupStyles.letter(group);
 
   /// A dashed boundary around every field in [group], with the group's name at its corner.
-  Widget _groupOutline(String group, double dispW, double dispH, ThemeData theme) {
+  Widget _groupOutline(String group, GroupStyles styles, double dispW, double dispH) {
     final members =
         _fields.where((f) => f.type.groupable && f.group == group).toList();
     if (members.length < 2) return const SizedBox.shrink();
@@ -1078,7 +1480,7 @@ class _FormEditorViewState extends State<FormEditorView>
       (box.right + pad) * dispW,
       (box.bottom + pad) * dispH,
     );
-    final color = _groupColor(group);
+    final color = styles.color(group);
     return Positioned(
       left: r.left,
       top: r.top,
@@ -1095,7 +1497,7 @@ class _FormEditorViewState extends State<FormEditorView>
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 color: color,
                 child: Text(
-                  '${_groupLetter(group)} · ${members.length}',
+                  '${styles.letter(group)} · ${members.length}',
                   style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
@@ -1109,7 +1511,8 @@ class _FormEditorViewState extends State<FormEditorView>
     );
   }
 
-  Widget _fieldVisual(EditorField f, double dispW, double dispH, ThemeData theme) {
+  Widget _fieldVisual(
+      EditorField f, GroupStyles styles, double dispW, double dispH, ThemeData theme) {
     final r = Rect.fromLTWH(f.rect.left * dispW, f.rect.top * dispH, f.rect.width * dispW, f.rect.height * dispH);
     final isSel = f.id == _selectedId;
     final grouped = f.type.groupable && f.group.isNotEmpty;
@@ -1117,7 +1520,7 @@ class _FormEditorViewState extends State<FormEditorView>
     // Grouped fields take their group's colour so membership is visible at a glance; a radio
     // is far too small to carry a readable name, which is why the group used to be invisible
     // unless you opened each field in turn.
-    final primary = grouped ? _groupColor(f.group) : theme.colorScheme.primary;
+    final primary = grouped ? styles.color(f.group) : theme.colorScheme.primary;
 
     // Selecting one option lights up the rest of its group, which answers "what else is in
     // here?" without the author hunting for matching colours.
@@ -1142,7 +1545,7 @@ class _FormEditorViewState extends State<FormEditorView>
         child: Semantics(
           label: grouped
               ? L10n.of(context).a11yFieldInGroup(
-                  f.type.localizedLabel(context), f.name, _groupLetter(f.group))
+                  f.type.localizedLabel(context), f.name, styles.letter(f.group))
               : L10n.of(context).a11yField(f.type.localizedLabel(context), f.name),
           selected: isSel,
           // Clip.none so a caption drawn beside or above the field is not cut off at the
@@ -1156,6 +1559,12 @@ class _FormEditorViewState extends State<FormEditorView>
                   type: f.type,
                   checked: f.checked,
                   pxPerPoint: pxPerPoint,
+                  appearance: f.appearance,
+                  text: f.type == FieldType.pushbutton
+                      ? (f.caption.isNotEmpty ? f.caption : f.label)
+                      : f.value,
+                  fontSize: f.fontSize,
+                  alignment: f.alignment,
                 ),
               ),
             ),
@@ -1230,7 +1639,7 @@ class _FormEditorViewState extends State<FormEditorView>
                 Positioned(
                   right: r.width + 3,
                   top: (r.height - 13) / 2,
-                  child: _groupBadge(f, primary, isSel || isSibling),
+                  child: _groupBadge(styles.letter(f.group), primary, isSel || isSibling),
                 ),
               if (grouped && !f.type.isToggle)
                 Align(
@@ -1244,7 +1653,7 @@ class _FormEditorViewState extends State<FormEditorView>
                           bottomLeft: Radius.circular(AppRadius.surface)),
                     ),
                     child: Text(
-                      _groupLetter(f.group),
+                      styles.letter(f.group),
                       style: const TextStyle(
                           fontSize: 8.5,
                           height: 1.2,
@@ -1281,14 +1690,14 @@ class _FormEditorViewState extends State<FormEditorView>
   ///
   /// Colour alone is never the only cue: the letter survives a greyscale print and a colour-blind
   /// reader, which is why grouping is shown this way rather than by tint.
-  Widget _groupBadge(EditorField f, Color primary, bool bright) => Container(
+  Widget _groupBadge(String letter, Color primary, bool bright) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 0.5),
         decoration: BoxDecoration(
           color: primary.withValues(alpha: bright ? 1 : 0.7),
           borderRadius: BorderRadius.circular(AppRadius.surface),
         ),
         child: Text(
-          _groupLetter(f.group),
+          letter,
           style: const TextStyle(
               fontSize: 8.5, height: 1.2, color: Colors.white, fontWeight: FontWeight.w700),
         ),
@@ -1336,16 +1745,8 @@ class _FormEditorViewState extends State<FormEditorView>
     final h = f.rect.height * dispH * scale;
     final primary = theme.colorScheme.primary;
 
-    void move(Offset screenDelta) {
-      final dxFrac = (screenDelta.dx / scale) / dispW;
-      final dyFrac = (screenDelta.dy / scale) / dispH;
-      setState(() {
-        final nl = (f.rect.left + dxFrac).clamp(0.0, 1 - f.rect.width);
-        final nt = (f.rect.top + dyFrac).clamp(0.0, 1 - f.rect.height);
-        f.rect = Rect.fromLTWH(nl, nt, f.rect.width, f.rect.height);
-        _dragReadout = _positionLabel(f);
-      });
-    }
+    void move(Offset screenDelta) =>
+        _dragBy(f, Offset(screenDelta.dx / scale / dispW, screenDelta.dy / scale / dispH));
 
     void resize(Offset screenDelta) {
       final dwFrac = (screenDelta.dx / scale) / dispW;
@@ -1388,7 +1789,12 @@ class _FormEditorViewState extends State<FormEditorView>
           onTap: onTap,
           onPanStart: onDrag == null ? null : (_) => _pushUndo(),
           onPanUpdate: onDrag == null ? null : (d) => onDrag(d.delta),
-          onPanEnd: onDrag == null ? null : (_) => setState(() => _dragReadout = null),
+          onPanEnd: onDrag == null
+              ? null
+              : (_) {
+                  setState(() => _dragReadout = null);
+                  _scheduleDraftSave();
+                },
           // The visible dot stays 26px so it does not swamp a small field, but the *touch*
           // target is padded out to the 48dp minimum. At 26px these handles were below the
           // accessibility guideline and genuinely fiddly to hit on a phone.
@@ -1439,9 +1845,9 @@ class _FormEditorViewState extends State<FormEditorView>
         height: h,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onPanStart: (_) => _pushUndo(),
+          onPanStart: (_) => _startDrag(f),
           onPanUpdate: (d) => move(d.delta),
-          onPanEnd: (_) => setState(() => _dragReadout = null),
+          onPanEnd: (_) => _endDrag(),
           onTap: () => _showProperties(f),
           child: const SizedBox.expand(),
         ),
@@ -1456,13 +1862,8 @@ class _FormEditorViewState extends State<FormEditorView>
       Positioned(
         left: screenTL.dx + w - half + outwardX,
         top: screenTL.dy - half - outwardY,
-        child: circle(Icons.close, Colors.red, semanticLabel: L10n.of(context).a11yDeleteField, () {
-          _pushUndo();
-          setState(() {
-            _fields.remove(f);
-            _selectedId = null;
-          });
-        }),
+        child: circle(Icons.close, Colors.red, semanticLabel: L10n.of(context).a11yDeleteField,
+            () => _delete(f)),
       ),
       // Add-another-option (bottom-left), for grouped fields only.
       //
@@ -1604,13 +2005,15 @@ class _FormEditorViewState extends State<FormEditorView>
       field: f,
       rectInPoints: _rectInPoints(f),
       onRectChanged: (points) {
-        _pushUndo();
+        _pushUndo(coalesceKey: '${f.id}:rect');
         _setRectFromPoints(f, points);
         setState(() {});
         onRectRedraw?.call();
       },
       sizesOfOtherFields: _sizesOfFieldsOtherThan(f),
-      resolve: (name) => engine.FieldRef(_idForName(name), name),
+      onBeforeEdit: (_) => _pushUndo(),
+      onBeforeTyping: (property) => _pushUndo(coalesceKey: '${f.id}:$property'),
+      allFields: () => _pageFields.values.expand((l) => l),
       // The sheet has to close before the new sibling can be dragged into place; the docked
       // panel stays open and simply follows the selection.
       onAddOption: (source) {
@@ -1642,62 +2045,7 @@ class _FormEditorViewState extends State<FormEditorView>
     final fields = <engine.FormFieldModel>[];
     _pageFields.forEach((page, pageFields) {
       for (final f in pageFields) {
-        fields.add(engine.FormFieldModel(
-          id: f.id,
-          typeId: f.type.wire,
-          page: page,
-          rect: engine.FractionalRect(f.rect.left, f.rect.top, f.rect.width, f.rect.height),
-          name: f.name,
-          value: f.value,
-          options: List<String>.from(f.options),
-          group: f.group,
-          exportValue: f.exportValue,
-          fontSize: f.fontSize,
-          required: f.required,
-          checked: f.checked,
-          label: f.label,
-          labelSize: f.labelSize,
-          decimalPlaces: f.decimalPlaces,
-          groupDigits: f.groupDigits,
-          labelPosition: f.labelPosition,
-          tooltip: f.tooltip,
-          readOnly: f.readOnly,
-          maxLength: f.maxLength > 0 ? f.maxLength : null,
-          comb: f.comb,
-          alignment: f.alignment,
-          multiSelect: f.multiSelect,
-          format: formFieldTypes.lookup(f.type.wire)?.defaultFormat ??
-              engine.TextFormat.none,
-          dateFormat: f.type == FieldType.date ? f.dateFormat : '',
-          validation: engine.FieldValidation(
-            pattern: f.validationPattern.isEmpty ? null : f.validationPattern,
-            // Bounds the runtime has always enforced; until now nothing in the UI could set them.
-            min: num.tryParse(f.minValue.trim()),
-            max: num.tryParse(f.maxValue.trim()),
-            minLength: int.tryParse(f.minLength.trim()),
-          ),
-          // The inspector takes field *names* because that is what the author sees on the
-          // canvas, but rules are stored by id so a later rename cannot silently rewire them.
-          // An unresolved name is kept verbatim and surfaces as a dangling reference rather
-          // than being dropped.
-          // References were resolved to ids when they were typed; a rename since then
-          // changes the display name only, never the link.
-          condition: f.conditionRef == null
-              ? null
-              : engine.VisibilityCondition(
-                  parent: f.conditionRef!,
-                  operator: f.conditionOperator,
-                  value: f.conditionValue),
-          calculation: f.calcRefs.isEmpty
-              ? null
-              : engine.Calculation(function: f.calcFunction, fields: f.calcRefs),
-          appearance: f.appearance,
-          behaviour: f.behaviour,
-          optionValues: List<String>.from(f.optionValues),
-          buttonAction: f.type == FieldType.pushbutton ? f.buttonAction : '',
-          buttonTarget: f.type == FieldType.pushbutton ? f.buttonTarget : '',
-          caption: f.type == FieldType.pushbutton ? f.caption : '',
-        ));
+        fields.add(f.toModel(page));
       }
     });
     return engine.FormSchema(
@@ -1724,6 +2072,8 @@ class _FormEditorViewState extends State<FormEditorView>
       final field = names[i.fieldId] ?? i.fieldId;
       return switch (i.problem) {
         engine.SchemaProblem.duplicateName => L10n.current.issueDuplicateName(i.target),
+        engine.SchemaProblem.invalidName => L10n.current.issueInvalidName(field),
+        engine.SchemaProblem.invalidPattern => L10n.current.issueInvalidPattern(field),
         engine.SchemaProblem.selfReference => L10n.current.issueSelfReference(field),
         engine.SchemaProblem.danglingCondition ||
         engine.SchemaProblem.danglingCalculation =>
@@ -1733,8 +2083,7 @@ class _FormEditorViewState extends State<FormEditorView>
 
     // The same problem on several fields reads as one problem to the author.
     final lines = issues.map(describe).toSet().toList();
-    final blocking =
-        issues.any((i) => i.problem == engine.SchemaProblem.duplicateName);
+    final blocking = issues.any((i) => i.problem.blocksCreate);
     if (!mounted) return false;
     final proceed = await showDialog<bool>(
       context: context,
@@ -1769,6 +2118,15 @@ class _FormEditorViewState extends State<FormEditorView>
   }
 
   Future<void> _onSave() async {
+    try {
+      await _measurePages([
+        for (final e in _pageFields.entries)
+          if (e.value.isNotEmpty) e.key,
+      ]);
+    } catch (_) {
+      NotificationService.showSnackbar(text: L10n.current.formCopyToPagesFailed);
+      return;
+    }
     if (!await _confirmIssues()) return;
     if (!mounted) return;
     // The mapping to the backend's request lives in the engine, where a golden
@@ -1783,6 +2141,7 @@ class _FormEditorViewState extends State<FormEditorView>
             outFileName: 'fillable_${widget.file.path.split('/').last.replaceAll('.pdf', '')}',
             fields: specs,
             file: file,
+            replaceExisting: _replacesExisting,
           ),
           cancelToken: cancelToken,
         ));
@@ -1929,13 +2288,16 @@ class _FormEditorViewState extends State<FormEditorView>
   void dispose() {
     // Keep the layout for next time. Fire-and-forget: dispose cannot await, and
     // a failed draft write must never hold up closing the screen.
-    final store = _drafts;
-    if (store != null) unawaited(store.save(widget.file.path, _toSchema()));
+    _draftSaveTimer?.cancel();
+    _saveDraft();
     _tc.dispose();
     _doc?.close();
     super.dispose();
   }
 }
+
+/// One undo step: the layout, and whether Create would replace the document's own form.
+typedef _Snapshot = ({Map<String, Object?> schema, bool replacesExisting});
 
 /// A palette shortcut that places a linked group of toggles.
 class _GroupPaletteEntry {
@@ -1959,8 +2321,13 @@ class _PaletteMetrics {
   static const double labelSize = 10.5;
   static const double labelLineHeight = 1.25;
 
-  /// Icon, the gap under it, and the tile's own vertical padding.
-  static const double _chrome = 22 + 4 + 12;
+  /// Icon, the gap under it, the tile's own vertical padding and its 1pt border top and bottom.
+  /// The border was left out, so every two-line label overflowed by 2 pixels.
+  static const double _chrome = 22 + 4 + 12 + 2;
+
+  /// Wide enough for the longest single-word labels ("Paragraph", "Dropdown") at the base size;
+  /// at 66 they were cut mid-word.
+  static const double _baseWidth = 78;
 
   final double tileWidth;
   final double stripHeight;
@@ -1981,7 +2348,7 @@ class _PaletteMetrics {
     )..layout();
     final scaled = scaler.scale(labelSize);
     return _PaletteMetrics(
-      (66 * scaled / labelSize).clamp(66.0, 132.0),
+      (_baseWidth * scaled / labelSize).clamp(_baseWidth, _baseWidth * 2),
       // Plus the strip's own vertical padding.
       _chrome + painter.height + 16,
     );

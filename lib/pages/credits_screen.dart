@@ -10,16 +10,17 @@ import 'package:pdf_craft/singletons/credit_service.dart';
 import 'package:pdf_craft/singletons/purchase_service.dart';
 import 'package:pdf_craft/singletons/rewarded_ad_manager.dart';
 import 'package:pdf_craft/singletons/notification_service.dart';
+import 'package:pdf_craft/singletons/play_offer_service.dart';
+import 'package:pdf_craft/widgets/offer_banner.dart';
 import 'package:pdf_craft/theme/app_radius.dart';
 import 'package:pdf_craft/utils/ad_units.dart';
 
-/// A credit pack the app sells. [defaultPrice] is a placeholder shown until the real
-/// localized price is fetched from Google Play (once the product is created there).
+/// A credit pack the app sells. Its price always comes from Google Play, in the buyer's
+/// currency; there is no local fallback price, which was a rupee figure shown to everyone.
 class _Pack {
   final String id;
   final int credits;
-  final String defaultPrice;
-  const _Pack(this.id, this.credits, this.defaultPrice);
+  const _Pack(this.id, this.credits);
 }
 
 /// Credit wallet: shows the balance and the ways to top up — claim the daily free
@@ -35,9 +36,9 @@ class CreditsScreen extends StatefulWidget {
 class _CreditsScreenState extends State<CreditsScreen> {
   /// The packs the app offers. Ids must match the Play Console INAPP product ids.
   static const _packs = <_Pack>[
-    _Pack('pdfcraft_credits_10', 10, '₹49'),
-    _Pack('pdfcraft_credits_30', 30, '₹129'),
-    _Pack('pdfcraft_credits_60', 60, '₹229'),
+    _Pack('pdfcraft_credits_10', 10),
+    _Pack('pdfcraft_credits_30', 30),
+    _Pack('pdfcraft_credits_60', 60),
   ];
 
   /// Which action is running, or null. Not a bare `bool`: one shared flag made *every* earn
@@ -71,6 +72,8 @@ class _CreditsScreenState extends State<CreditsScreen> {
     // Ensure IAP is initialized (no-op if already) and refresh balance + costs.
     PurchaseService().init();
     CreditService().load();
+    // Retries a rewarded ad that failed to load earlier, so the tile is not dead all session.
+    RewardedAdManager().ensureLoaded();
   }
 
   @override
@@ -92,13 +95,16 @@ class _CreditsScreenState extends State<CreditsScreen> {
         child: AnimatedBuilder(
           // AuthService included so converting lifts the guest gate below without the screen
           // needing to be reopened.
-          animation: Listenable.merge([CreditService(), PurchaseService(), AuthService()]),
+          animation: Listenable.merge(
+              [CreditService(), PurchaseService(), AuthService(), PlayOfferService()]),
           builder: (context, _) => ListView(
             padding: AppSpacing.screenPadding,
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               _balanceCard(theme),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
+              const OfferBanner(tappable: false, margin: EdgeInsets.only(bottom: 8)),
+              const SizedBox(height: 8),
               Text(L10n.of(context).creditsEarnFree, style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               _earnTile(
@@ -165,10 +171,11 @@ class _CreditsScreenState extends State<CreditsScreen> {
                 // No busy guard at all before this: the tile stayed tappable for the whole
                 // round trip and showed nothing, so it read as broken and invited repeat taps.
                 onTap: () => _run(_actionRestore, () async {
-                  await PurchaseService().restore();
+                  final ran = await PurchaseService().restore();
                   await CreditService().refreshBalance();
                   NotificationService.showSnackbar(
-                      text: L10n.current.restorePurchasesDone, kind: SnackKind.success);
+                      text: ran ? L10n.current.restorePurchasesDone : L10n.current.creditsIapUnavailable,
+                      kind: ran ? SnackKind.success : SnackKind.warning);
                 }),
               ),
             ],
@@ -196,7 +203,12 @@ class _CreditsScreenState extends State<CreditsScreen> {
             children: [
               Text(L10n.of(context).creditsYourBalance,
                   style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onPrimary)),
-              Text(L10n.of(context).creditsCount(CreditService().balance),
+              // A dash until the first load answers: "0 credits" for someone who has credits
+              // reads as having lost them.
+              Text(
+                  CreditService().loaded
+                      ? L10n.of(context).creditsCount(CreditService().balance)
+                      : '–',
                   style: theme.textTheme.headlineSmall
                       ?.copyWith(color: theme.colorScheme.onPrimary, fontWeight: FontWeight.bold)),
             ],
@@ -241,23 +253,69 @@ class _CreditsScreenState extends State<CreditsScreen> {
 
   Widget _packTile(ThemeData theme, _Pack pack) {
     final product = PurchaseService().product(pack.id); // non-null once the Play product exists
-    final available = product != null;
-    final priceLabel = product?.price ?? pack.defaultPrice;
+    final l10n = L10n.of(context);
+    if (product == null) {
+      return Card(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        child: ListTile(
+          enabled: false,
+          leading: const Icon(Icons.toll_outlined),
+          title: Text(l10n.creditsCount(pack.credits)),
+          subtitle: Text(l10n.creditsAvailableSoon),
+        ),
+      );
+    }
+    final offer = PlayOfferService().offerFor(pack.id);
+    final wasPrice = offer?.formattedFullPrice;
+    final scheme = theme.colorScheme;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
+      // An offer pack is outlined so the eye lands on it before the full-price ones.
+      shape: offer == null
+          ? null
+          : RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.surface),
+              side: BorderSide(color: scheme.tertiary, width: 1.5)),
       child: ListTile(
-        leading: Icon(Icons.toll_outlined, color: theme.colorScheme.primary),
-        title: Text(L10n.of(context).creditsCount(pack.credits)),
-        subtitle: Text(available ? L10n.of(context).creditsOneTime : L10n.of(context).creditsAvailableSoon),
-        trailing: available
-            ? FilledButton(
-                onPressed: _busy ? null : () => _buy(pack.id),
-                child: Text(priceLabel),
-              )
-            : OutlinedButton(
-                onPressed: null,
-                child: Text(priceLabel),
+        leading: Icon(Icons.toll_outlined, color: scheme.primary),
+        title: Row(children: [
+          Flexible(child: Text(l10n.creditsCount(pack.credits))),
+          if (offer != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: scheme.tertiary,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
+              child: Text(l10n.offerPercentOff(offer.percentDiscount),
+                  style: theme.textTheme.labelSmall
+                      ?.copyWith(color: scheme.onTertiary, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ]),
+        subtitle: offer == null
+            ? Text(l10n.creditsOneTime)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (wasPrice != null)
+                    Text(l10n.offerWasPrice(wasPrice),
+                        style: const TextStyle(decoration: TextDecoration.lineThrough)),
+                  if (offer.endsAt != null)
+                    MinuteTicker(
+                      builder: (context) => Text(
+                        formatOfferRemaining(l10n, offer.endsAt!, DateTime.now()) ?? '',
+                        style: TextStyle(color: scheme.tertiary, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                ],
+              ),
+        isThreeLine: offer != null && wasPrice != null && offer.endsAt != null,
+        trailing: FilledButton(
+          onPressed: _busy ? null : () => _buy(pack.id),
+          child: Text(offer?.formattedPrice ?? product.price),
+        ),
       ),
     );
   }

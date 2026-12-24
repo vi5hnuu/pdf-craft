@@ -15,6 +15,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf_craft/widgets/confirm_dialog.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
+import 'package:pdf_craft/singletons/notification_service.dart';
+import 'package:pdf_craft/utils/image_fit.dart';
 import 'package:pdf_craft/singletons/signature_store.dart';
 import 'package:pdf_craft/theme/app_radius.dart';
 import 'package:pdf_craft/widgets/ink/drawing_pad.dart';
@@ -77,8 +79,13 @@ class _SignatureSheetState extends State<SignatureSheet> {
         .pickFiles(type: FileType.custom, allowedExtensions: ['png', 'jpg', 'jpeg']);
     final path = result?.files.single.path;
     if (path == null || !mounted) return;
-    final bytes = await File(path).readAsBytes();
+    // A photographed signature is scaled down once here, so it fits every place it is used.
+    final bytes = await ImageFit.within(await File(path).readAsBytes(), ImageFit.signature);
     if (!mounted) return;
+    if (bytes == null) {
+      NotificationService.showSnackbar(text: L10n.current.imageUnreadable, kind: SnackKind.error);
+      return;
+    }
     await SignatureStore().save(bytes);
     if (mounted) Navigator.pop(context, bytes);
   }

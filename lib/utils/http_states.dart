@@ -11,6 +11,7 @@ class HttpStates{
   static const String splitPdf="SPLIT_PDF";
   static const String pdfToJpg="PDF_TO_JPG";
   static const String imageToPdf="IMAGE_TO_PDF";
+  static const String scanToPdf="SCAN_TO_PDF_VIEW";
   static const String pageNumbers="PAGE_NUMBERS";
   static const String rotatePdf="ROTATE_PDF";
   static const String unprotectPdf="UNLOCK_PDF";
@@ -23,6 +24,7 @@ class HttpStates{
 
 
   static const String getMetadata="GET_METADATA";
+  static const String editMetadataLoad="EDIT_METADATA_LOAD";
   static const String editMetadata="EDIT_METADATA";
   static const String headerFooter="HEADER_FOOTER";
   static const String repairPdf="REPAIR_PDF";
@@ -65,6 +67,9 @@ class HttpStates{
   static const String exploreObjects="EXPLORE_OBJECTS";
   static const String pdfToJson="PDF_TO_JSON";
   static const String fillFlatten="FILL_FLATTEN";
+  static const String fillFormFields="FILL_FORM_FIELDS";
+  static const String formEditorFields="FORM_EDITOR_FIELDS";
+  static const String detectFormFields="DETECT_FORM_FIELDS";
   static const String getBookmarks="GET_BOOKMARKS";
   static const String editBookmarks="EDIT_BOOKMARKS";
   static const String filterImage="FILTER_IMAGE";

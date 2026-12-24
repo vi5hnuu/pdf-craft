@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:pdf_craft/singletons/logger_singleton.dart';
 import 'package:pdf_craft/singletons/auth_service.dart';
+import 'package:pdf_craft/singletons/ads_bootstrap.dart';
+import 'package:pdf_craft/utils/ad_retry.dart';
 import 'package:pdf_craft/utils/ad_units.dart';
 
 /// Manages a single cached Rewarded ad, shown (opt-in) before "heavy" /
@@ -22,6 +24,7 @@ class RewardedAdManager extends ChangeNotifier {
 
   RewardedAd? _cachedAd;
   bool _isLoading = false;
+  late final AdRetry _retry = AdRetry(loadAd);
 
   static final RewardedAdManager _instance = RewardedAdManager._();
   RewardedAdManager._();
@@ -33,10 +36,16 @@ class RewardedAdManager extends ChangeNotifier {
 
   bool get isReady => _cachedAd != null;
 
+  /// Loads now even if earlier retries gave up; for screens that are about to offer the ad.
+  void ensureLoaded() {
+    _retry.reset();
+    loadAd();
+  }
+
   /// Loads and caches a rewarded ad. No-ops while loading or already cached.
   /// Requires MobileAds to be initialized first.
   void loadAd() {
-    if (_isLoading || _cachedAd != null) return;
+    if (!AdsBootstrap.ready || _isLoading || _cachedAd != null) return;
     final adUnitId = _adUnitId;
     if (adUnitId == null) {
       LoggerSingleton().logger.w(
@@ -51,6 +60,7 @@ class RewardedAdManager extends ChangeNotifier {
       ]),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
+          _retry.reset();
           _cachedAd = ad;
           _isLoading = false;
           notifyListeners();
@@ -58,6 +68,7 @@ class RewardedAdManager extends ChangeNotifier {
         onAdFailedToLoad: (error) {
           _isLoading = false;
           LoggerSingleton().logger.e('Rewarded ad failed to load: $error');
+          _retry.scheduleRetry();
           notifyListeners();
         },
       ),

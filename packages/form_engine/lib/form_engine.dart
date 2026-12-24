@@ -17,6 +17,7 @@ export 'src/logic/form_runtime.dart';
 export 'src/model/field_ref.dart';
 export 'src/model/field_appearance.dart';
 export 'src/model/field_rules.dart';
+export 'src/model/validation_preset.dart';
 export 'src/model/recipient.dart';
 export 'src/model/form_field.dart';
 export 'src/model/form_schema.dart';

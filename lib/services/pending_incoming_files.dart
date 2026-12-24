@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pdf_craft/routes.dart';
+import 'package:pdf_craft/routes/app_router.dart';
 
 /// Holds files shared or opened into the app until there is somewhere to show them.
 ///
@@ -50,10 +51,15 @@ class PendingIncomingFiles {
   ///
   /// I could not reproduce that on a real device — Back from the chooser reached home — but the
   /// ordering it depends on is not something this code should be relying on either way.
-  static void drain(BuildContext context) {
+  ///
+  /// Resolved from the root navigator after the frame: callers drain right after a `go` that
+  /// replaces their own route, so their context is already deactivated by then.
+  static void drain() {
     if (_files.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_files.isEmpty) return; // drained by someone else in the meantime
+      final context = rootNavigatorKey.currentContext;
+      if (context == null) return;
       final router = GoRouter.maybeOf(context);
       if (router == null) return;
       router.pushNamed(AppRoutes.incomingFilesRoute.name, extra: take());

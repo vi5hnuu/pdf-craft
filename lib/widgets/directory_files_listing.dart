@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:pdf_craft/utils/output_filename.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -183,7 +184,12 @@ class _DirectoryFilesListingState extends State<DirectoryFilesListing> {
           }
         },
         buildWhen: (previous, current) => previous != current,
-        listenWhen: (previous, current) => previous != current,
+        // Only on the change into an error. The error stays in the shared bloc, so firing on
+        // any change re-showed it and popped another folder on every later delete or search.
+        listenWhen: (previous, current) {
+          final error = current.getError(forr: HttpStates.loadDirectoryFiles);
+          return error != null && error != previous.getError(forr: HttpStates.loadDirectoryFiles);
+        },
         builder: (context, state) {
           // Compute filtered+sorted list once per build — avoids re-sorting for every item in ListView
           final sortedFiles = _visibleFiles(state.files);
@@ -558,9 +564,9 @@ class _DirectoryFilesListingState extends State<DirectoryFilesListing> {
               const SizedBox(height: 12),
               _infoRow(Icons.data_usage_outlined, l.sortSize, size),
               const SizedBox(height: 12),
+              // No "Created" row: Dart exposes no creation time, and the change time it showed
+              // instead moves whenever the file is renamed or moved.
               _infoRow(Icons.schedule_outlined, l.infoModified, fmt(stat.modified)),
-              const SizedBox(height: 12),
-              _infoRow(Icons.add_circle_outline, l.infoCreated, fmt(stat.changed)),
             ],
           ),
         ),
@@ -612,7 +618,9 @@ class _DirectoryFilesListingState extends State<DirectoryFilesListing> {
     if (destDir == null || !mounted) return;
 
     final fileName = file.path.split('/').last;
-    final destPath = '$destDir/$fileName';
+    if (move && destDir == file.parent.path) return;
+    // Never over an existing file: a same-named file in the destination was silently replaced.
+    final destPath = uniquePath(destDir, fileName);
 
     try {
       if (move) {
@@ -644,10 +652,21 @@ class _DirectoryFilesListingState extends State<DirectoryFilesListing> {
     );
 
     if (newName == null || newName.isEmpty || newName == baseName) return;
+    if (sanitizeOutputName(newName) != newName.trim()) {
+      NotificationService.showSnackbar(text: L10n.current.renameInvalidName, kind: SnackKind.error);
+      return;
+    }
 
     try {
       final dir = entity.parent.path;
-      final newPath = '$dir/$newName$ext';
+      final newPath = '$dir/${newName.trim()}$ext';
+      // rename() replaces an existing file of that name without a word. Shared storage ignores
+      // case, so "report.pdf" → "Report.pdf" finds the file itself; that is not a clash.
+      final sameFile = newPath.toLowerCase() == entity.path.toLowerCase();
+      if (!sameFile && await FileSystemEntity.type(newPath) != FileSystemEntityType.notFound) {
+        NotificationService.showSnackbar(text: L10n.current.fileExists, kind: SnackKind.error);
+        return;
+      }
       await entity.rename(newPath);
       FileStore().changed();
       // Refresh listing

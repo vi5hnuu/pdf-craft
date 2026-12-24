@@ -41,9 +41,12 @@ class ProcessingOverlay extends StatelessWidget {
     // uploaded means the server is doing the work; in-between is the upload.
     final uploading = progress != null && progress < 1.0;
     final l = L10n.of(context);
+    final uploaded = progress != null && progress >= 1.0;
     final stageText = uploading
         ? l.procUploading((progress * 100).toInt())
-        : l.procProcessing;
+        : uploaded
+            ? l.procProcessingCanLeave
+            : l.procProcessing;
 
     return Container(
       color: Colors.black.withValues(alpha: 0.55),

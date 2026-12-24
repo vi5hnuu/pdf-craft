@@ -44,7 +44,7 @@ class Calculation {
   num? evaluate(Map<String, String> values) {
     final numbers = <num>[];
     for (final ref in fields) {
-      final parsed = num.tryParse((values[ref.id] ?? '').trim());
+      final parsed = parseFormNumber(values[ref.id]);
       if (parsed != null) numbers.add(parsed);
     }
     if (numbers.isEmpty) return null;
@@ -65,4 +65,11 @@ class Calculation {
         // Entries may be bare strings in pre-id drafts; FieldRef handles both shapes.
         fields: (json['fields'] as List?)?.map(FieldRef.fromJson).toList() ?? const [],
       );
+}
+
+/// A number as a filler types it: grouping commas ("1,00,000", "1,000") are ignored. Null when
+/// the text is not a number.
+num? parseFormNumber(String? raw) {
+  final text = (raw ?? '').trim().replaceAll(',', '');
+  return text.isEmpty ? null : num.tryParse(text);
 }

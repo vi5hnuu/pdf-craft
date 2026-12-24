@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:open_file/open_file.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf_craft/theme/app_spacing.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -99,7 +100,8 @@ class _ImageStudioViewState extends State<ImageStudioView>
           }.entries) {
             final s = state.httpStates[entry.key];
             if (s?.done != true && s?.error == null) continue;
-            handleToolState(s, successMessage: entry.value, onDone: (_) {});
+            // Opened like the other image tools' results; this one used to be saved and never shown.
+            handleToolState(s, successMessage: entry.value, onDone: (f) => OpenFile.open(f.path));
             resetToolState([entry.key]);
           }
         },
@@ -188,7 +190,7 @@ class _ImageStudioViewState extends State<ImageStudioView>
         const SizedBox(height: 8),
         Text(
           L10n.of(context).jpgTransparencyNote,
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outlineVariant),
+          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         const Spacer(),
         _submitButton(loading, ToolStrings.name(context, 'img-to-jpg'), Icons.image, _onConvertToJpg),
@@ -212,7 +214,7 @@ class _ImageStudioViewState extends State<ImageStudioView>
         const SizedBox(height: 12),
         Text(
           L10n.of(context).fromJpgNote,
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outlineVariant),
+          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         const Spacer(),
         _submitButton(loading, ToolStrings.name(context, 'img-from-jpg'), Icons.swap_horiz, _onConvertFromJpg),
@@ -402,6 +404,12 @@ class _ImageStudioViewState extends State<ImageStudioView>
     final h = int.tryParse(_heightC.text.trim());
     if (w == null && h == null) {
       NotificationService.showSnackbar(text: L10n.current.enterDimension, kind: SnackKind.warning);
+      return;
+    }
+    // Zero, negative and absurd sizes were sent as typed and failed on the server.
+    bool outOfRange(int? v) => v != null && (v < 1 || v > 10000);
+    if (outOfRange(w) || outOfRange(h)) {
+      NotificationService.showSnackbar(text: L10n.current.imageSizeRange, kind: SnackKind.warning);
       return;
     }
     final uploadFile = await readForUpload(widget.file);

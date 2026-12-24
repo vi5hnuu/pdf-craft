@@ -44,7 +44,14 @@ class _RecentsScreenState extends State<RecentsScreen> {
 
   Future<void> _load() async {
     // Large limit => effectively "all" recent PDFs.
-    final files = await RecentFilesService().getRecentFiles(limit: 1000);
+    // An unreadable store (storage permission revoked) used to leave the skeleton up forever;
+    // it now shows as an empty list.
+    List<File> files;
+    try {
+      files = await RecentFilesService().getRecentFiles(limit: 1000);
+    } catch (_) {
+      files = const [];
+    }
     if (mounted) setState(() => _recents = files);
   }
 

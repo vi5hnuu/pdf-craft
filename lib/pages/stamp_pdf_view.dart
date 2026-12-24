@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:pdf_craft/widgets/banner_add.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf_craft/theme/app_spacing.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -165,16 +164,12 @@ class _StampPdfViewState extends State<StampPdfView>
                         ),
                       ),
                     ),
-                    // Above the action bar, never over the document: a banner here sits at the
-                    // end of a settings list the user is already scrolling, and cannot cover a
-                    // rendered page or a control mid-operation.
-                    const BannerAdd(),
                     const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
                         onPressed: _stampFile != null ? _onStamp : null,
-                        icon: const Icon(Icons.photo_filter),
+                        icon: const Icon(Icons.approval_outlined),
                         label: Text(ToolStrings.name(context, 'stamp')),
                       ),
                     ),
@@ -284,7 +279,7 @@ class _StampPdfViewState extends State<StampPdfView>
     final range = resolvePageRange(
         from: _fromPageC.text, to: _toPageC.text, pageCount: _pageCount);
     final documentUpload = await readForUpload(widget.file);
-    if (documentUpload == null) return;
+    if (documentUpload == null || !mounted) return;
     final stampUpload = await readForUpload(_stampFile!);
     if (stampUpload == null) return;
     if (!mounted) return;

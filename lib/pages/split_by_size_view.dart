@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:pdf_craft/widgets/banner_add.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf_craft/theme/app_spacing.dart';
 import 'package:flutter/services.dart';
@@ -101,8 +100,6 @@ class _SplitBySizeViewState extends State<SplitBySizeView>
                   ]),
                 ),
               ),
-              // Above the action bar, never over the document.
-              const BannerAdd(),
               Container(
                 width: double.infinity,
                 padding: EdgeInsets.fromLTRB(12, 12, 12,

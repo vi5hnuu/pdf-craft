@@ -198,59 +198,60 @@ class ToolRegistry {
 
   static final List<ToolDef> tools = [
     // ---- PDF Tools ----
-    ToolDef(id: 'merge', name: 'Merge PDF', icon: Icons.merge, category: ToolCategories.pdf, route: AppRoutes.mergePdfRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: null),
-    ToolDef(id: 'split', name: 'Split PDF', icon: Icons.call_split, category: ToolCategories.pdf, route: AppRoutes.splitPdfRoute, extensions: _pdf),
+    ToolDef(id: 'merge', name: 'Merge PDF', icon: Icons.merge, category: ToolCategories.pdf, route: AppRoutes.mergePdfRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: UploadLimits.maxFiles),
+    ToolDef(id: 'split', name: 'Split PDF', icon: Icons.call_split_outlined, category: ToolCategories.pdf, route: AppRoutes.splitPdfRoute, extensions: _pdf),
     ToolDef(id: 'organize', name: 'Organize Pages', icon: Icons.dashboard_customize_outlined, category: ToolCategories.pdf, route: AppRoutes.organizePagesRoute, extensions: _pdf),
-    ToolDef(id: 'extract-pages', name: 'Extract Pages', icon: Icons.content_cut, category: ToolCategories.pdf, route: AppRoutes.extractPagesRoute, extensions: _pdf),
+    ToolDef(id: 'extract-pages', name: 'Extract Pages', icon: Icons.content_cut_outlined, category: ToolCategories.pdf, route: AppRoutes.extractPagesRoute, extensions: _pdf),
     ToolDef(id: 'delete-pages', name: 'Delete Pages', icon: Icons.delete_outline, category: ToolCategories.pdf, route: AppRoutes.deletePagesRoute, extensions: _pdf),
     ToolDef(id: 'reverse-pages', name: 'Reverse Pages', icon: Icons.swap_vert, category: ToolCategories.pdf, route: AppRoutes.reversePagesRoute, extensions: _pdf),
     ToolDef(id: 'mirror-pages', name: 'Mirror Pages', icon: Icons.flip, category: ToolCategories.pdf, route: AppRoutes.mirrorPagesRoute, extensions: _pdf, isHeavy: true),
-    ToolDef(id: 'insert-pdf', name: 'Insert PDF', icon: Icons.merge_type, category: ToolCategories.pdf, route: AppRoutes.insertPdfRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: 2, isHeavy: true),
-    ToolDef(id: 'split-by-size', name: 'Split by Size', icon: Icons.data_usage, category: ToolCategories.pdf, route: AppRoutes.splitBySizeRoute, extensions: _pdf, isHeavy: true),
+    ToolDef(id: 'insert-pdf', name: 'Insert PDF', icon: Icons.post_add, category: ToolCategories.pdf, route: AppRoutes.insertPdfRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: 2, isHeavy: true),
+    ToolDef(id: 'split-by-size', name: 'Split by Size', icon: Icons.horizontal_split_outlined, category: ToolCategories.pdf, route: AppRoutes.splitBySizeRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'rotate', name: 'Rotate PDF', icon: Icons.rotate_right, category: ToolCategories.pdf, route: AppRoutes.rotatePdfRoute, extensions: _pdf),
     ToolDef(id: 'page-numbers', name: 'Page Numbers', icon: Icons.format_list_numbered, category: ToolCategories.pdf, route: AppRoutes.pageNumbersRoute, extensions: _pdf),
-    ToolDef(id: 'crop', name: 'Crop PDF', icon: Icons.crop, category: ToolCategories.pdf, route: AppRoutes.cropPdfRoute, extensions: _pdf),
-    ToolDef(id: 'add-blank', name: 'Add Blank Pages', icon: Icons.add_box_outlined, category: ToolCategories.pdf, route: AppRoutes.addBlankPagesRoute, extensions: _pdf),
-    ToolDef(id: 'stamp', name: 'Stamp PDF', icon: Icons.photo_filter, category: ToolCategories.pdf, route: AppRoutes.stampPdfRoute, extensions: _pdf),
+    ToolDef(id: 'crop', name: 'Crop PDF', icon: Icons.crop_outlined, category: ToolCategories.pdf, route: AppRoutes.cropPdfRoute, extensions: _pdf),
+    ToolDef(id: 'add-blank', name: 'Add Blank Pages', icon: Icons.note_add_outlined, category: ToolCategories.pdf, route: AppRoutes.addBlankPagesRoute, extensions: _pdf),
+    ToolDef(id: 'stamp', name: 'Stamp PDF', icon: Icons.approval_outlined, category: ToolCategories.pdf, route: AppRoutes.stampPdfRoute, extensions: _pdf),
     ToolDef(id: 'qr-stamp', name: 'QR Stamp', icon: Icons.qr_code_2, category: ToolCategories.pdf, route: AppRoutes.qrStampPdfRoute, extensions: _pdf),
-    ToolDef(id: 'image-overlay', name: 'Image Overlay', icon: Icons.image_outlined, category: ToolCategories.pdf, route: AppRoutes.imageOverlayRoute, extensions: _pdf),
+    ToolDef(id: 'image-overlay', name: 'Image Overlay', icon: Icons.add_photo_alternate_outlined, category: ToolCategories.pdf, route: AppRoutes.imageOverlayRoute, extensions: _pdf),
     ToolDef(id: 'annotate', name: 'Annotate PDF', icon: Icons.draw_outlined, category: ToolCategories.pdf, route: AppRoutes.annotatePdfRoute, extensions: _pdf),
-    ToolDef(id: 'fill-form', name: 'Form Editor', icon: Icons.ballot_outlined, category: ToolCategories.pdf, route: AppRoutes.formPdfRoute, extensions: _pdf, isHeavy: true),
+    ToolDef(id: 'fill-pdf', name: 'Fill PDF Form', icon: Icons.edit_note, category: ToolCategories.pdf, route: AppRoutes.fillPdfFormRoute, extensions: _pdf),
+    ToolDef(id: 'fill-form', name: 'Form Editor', icon: Icons.dynamic_form_outlined, category: ToolCategories.pdf, route: AppRoutes.formPdfRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'pdf-info', name: 'PDF Info', icon: Icons.info_outline, category: ToolCategories.pdf, route: AppRoutes.pdfInfoRoute, extensions: _pdf),
     ToolDef(id: 'analyze', name: 'Analyze PDF', icon: Icons.analytics_outlined, category: ToolCategories.pdf, route: AppRoutes.analyzePdfRoute, extensions: _pdf, isHeavy: true),
-    ToolDef(id: 'replace-pages', name: 'Replace Pages', icon: Icons.find_replace, category: ToolCategories.pdf, route: AppRoutes.replacePagesRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: 2, isHeavy: true),
+    ToolDef(id: 'replace-pages', name: 'Replace Pages', icon: Icons.change_circle_outlined, category: ToolCategories.pdf, route: AppRoutes.replacePagesRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: 2, isHeavy: true),
     ToolDef(id: 'sign', name: 'Sign PDF', icon: Icons.history_edu, category: ToolCategories.pdf, route: AppRoutes.signPdfRoute, extensions: _pdf),
     ToolDef(id: 'redact', name: 'Redact PDF', icon: Icons.hide_source, category: ToolCategories.pdf, route: AppRoutes.redactPdfRoute, extensions: _pdf),
-    ToolDef(id: 'duplicate-pages', name: 'Duplicate Pages', icon: Icons.copy_all, category: ToolCategories.pdf, route: AppRoutes.duplicatePagesRoute, extensions: _pdf),
+    ToolDef(id: 'duplicate-pages', name: 'Duplicate Pages', icon: Icons.copy_all_outlined, category: ToolCategories.pdf, route: AppRoutes.duplicatePagesRoute, extensions: _pdf),
     ToolDef(id: 'bookmarks', name: 'Bookmarks', icon: Icons.bookmark_outline, category: ToolCategories.pdf, route: AppRoutes.bookmarksEditorRoute, extensions: _pdf),
-    ToolDef(id: 'compare', name: 'Compare PDF', icon: Icons.compare, category: ToolCategories.pdf, route: AppRoutes.pdfCompareRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: 2, uploads: false), // renders both PDFs on-device
+    ToolDef(id: 'compare', name: 'Compare PDF', icon: Icons.difference_outlined, category: ToolCategories.pdf, route: AppRoutes.pdfCompareRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: 2, uploads: false), // renders both PDFs on-device
 
     // ---- Enhance ----
     ToolDef(id: 'compress', name: 'Compress PDF', icon: Icons.compress, category: ToolCategories.enhance, route: AppRoutes.compressPdfRoute, extensions: _pdf, isHeavy: true),
-    ToolDef(id: 'optimize', name: 'Optimize PDF', icon: Icons.tune, category: ToolCategories.enhance, route: AppRoutes.optimizePdfRoute, extensions: _pdf, isHeavy: true),
+    ToolDef(id: 'optimize', name: 'Optimize PDF', icon: Icons.speed_outlined, category: ToolCategories.enhance, route: AppRoutes.optimizePdfRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'remove-blanks', name: 'Remove Blanks', icon: Icons.delete_sweep_outlined, category: ToolCategories.enhance, route: AppRoutes.removeBlankPagesRoute, extensions: _pdf),
     ToolDef(id: 'n-up', name: 'N-Up Layout', icon: Icons.view_module_outlined, category: ToolCategories.enhance, route: AppRoutes.nUpPdfRoute, extensions: _pdf),
     ToolDef(id: 'resize-page', name: 'Resize Page Size', icon: Icons.aspect_ratio, category: ToolCategories.enhance, route: AppRoutes.resizePageRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'scale-pdf', name: 'Scale PDF', icon: Icons.zoom_out_map, category: ToolCategories.enhance, route: AppRoutes.scalePdfRoute, extensions: _pdf, isHeavy: true),
-    ToolDef(id: 'watermark', name: 'Watermark', icon: Icons.branding_watermark, category: ToolCategories.enhance, route: AppRoutes.watermarkPdfRoute, extensions: _pdf),
+    ToolDef(id: 'watermark', name: 'Watermark', icon: Icons.branding_watermark_outlined, category: ToolCategories.enhance, route: AppRoutes.watermarkPdfRoute, extensions: _pdf),
     ToolDef(id: 'grayscale', name: 'Grayscale', icon: Icons.filter_b_and_w, category: ToolCategories.enhance, route: AppRoutes.grayscalePdfRoute, extensions: _pdf),
-    ToolDef(id: 'extract-text', name: 'Extract Text', icon: Icons.text_snippet, category: ToolCategories.enhance, route: AppRoutes.extractTextRoute, extensions: _pdf, isHeavy: true),
+    ToolDef(id: 'extract-text', name: 'Extract Text', icon: Icons.text_snippet_outlined, category: ToolCategories.enhance, route: AppRoutes.extractTextRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'header-footer', name: 'Header/Footer', icon: Icons.view_headline, category: ToolCategories.enhance, route: AppRoutes.headerFooterRoute, extensions: _pdf),
-    ToolDef(id: 'edit-metadata', name: 'Edit Metadata', icon: Icons.edit_note, category: ToolCategories.enhance, route: AppRoutes.editMetadataRoute, extensions: _pdf),
+    ToolDef(id: 'edit-metadata', name: 'Edit Metadata', icon: Icons.label_outline, category: ToolCategories.enhance, route: AppRoutes.editMetadataRoute, extensions: _pdf),
 
     // ---- Convert (all server-side / heavy) ----
     ToolDef(id: 'pdf-to-jpg', name: 'PDF to JPG', icon: Icons.photo_library_outlined, category: ToolCategories.convert, route: AppRoutes.pdfToJpgRoute, extensions: _pdf, isHeavy: true),
-    ToolDef(id: 'extract-images', name: 'Extract Images', icon: Icons.collections_outlined, category: ToolCategories.convert, route: AppRoutes.extractImagesRoute, extensions: _pdf, isHeavy: true),
+    ToolDef(id: 'extract-images', name: 'Extract Images', icon: Icons.image_search_outlined, category: ToolCategories.convert, route: AppRoutes.extractImagesRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'extract-embedded', name: 'Extract Attachments', icon: Icons.attachment_outlined, category: ToolCategories.convert, route: AppRoutes.extractEmbeddedRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'extract-fonts', name: 'Extract Fonts', icon: Icons.font_download_outlined, category: ToolCategories.convert, route: AppRoutes.extractFontsRoute, extensions: _pdf, isHeavy: true),
-    ToolDef(id: 'image-to-pdf', name: 'Image to PDF', icon: Icons.picture_as_pdf_outlined, category: ToolCategories.convert, route: AppRoutes.imageToPdfRoute, extensions: _imagesIn, multiSelect: true, minSelection: 1, maxSelection: null, isHeavy: true),
+    ToolDef(id: 'image-to-pdf', name: 'Image to PDF', icon: Icons.picture_as_pdf_outlined, category: ToolCategories.convert, route: AppRoutes.imageToPdfRoute, extensions: _imagesIn, multiSelect: true, minSelection: 1, maxSelection: UploadLimits.maxFiles, isHeavy: true),
     ToolDef(id: 'pdf-to-word', name: 'PDF to Word', icon: Icons.description_outlined, category: ToolCategories.convert, route: AppRoutes.pdfToWordRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'pdf-to-excel', name: 'PDF to Excel', icon: Icons.table_chart_outlined, category: ToolCategories.convert, route: AppRoutes.pdfToExcelRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'pdf-to-pptx', name: 'PDF to PowerPoint', icon: Icons.slideshow_outlined, category: ToolCategories.convert, route: AppRoutes.pdfToPptxRoute, extensions: _pdf, isHeavy: true),
 
     // ---- Security ----
-    ToolDef(id: 'protect', name: 'Protect PDF', icon: Icons.lock, category: ToolCategories.security, route: AppRoutes.protectPdfRoute, extensions: _pdf),
-    ToolDef(id: 'unprotect', name: 'Unprotect PDF', icon: Icons.lock_open, category: ToolCategories.security, route: AppRoutes.unprotectPdfRoute, extensions: _pdf),
+    ToolDef(id: 'protect', name: 'Protect PDF', icon: Icons.lock_outline, category: ToolCategories.security, route: AppRoutes.protectPdfRoute, extensions: _pdf),
+    ToolDef(id: 'unprotect', name: 'Unprotect PDF', icon: Icons.lock_open_outlined, category: ToolCategories.security, route: AppRoutes.unprotectPdfRoute, extensions: _pdf),
     ToolDef(id: 'repair', name: 'Repair PDF', icon: Icons.build_circle_outlined, category: ToolCategories.security, route: AppRoutes.repairPdfRoute, extensions: _pdf, isHeavy: true),
     ToolDef(id: 'flatten', name: 'Flatten PDF', icon: Icons.layers_clear, category: ToolCategories.security, route: AppRoutes.flattenPdfRoute, extensions: _pdf),
     ToolDef(id: 'remove-metadata', name: 'Remove Metadata', icon: Icons.cleaning_services_outlined, category: ToolCategories.security, route: AppRoutes.removeMetadataRoute, extensions: _pdf),
@@ -267,11 +268,11 @@ class ToolRegistry {
     ToolDef(id: 'pdf-to-json', name: 'PDF to JSON', icon: Icons.code, category: ToolCategories.security, route: AppRoutes.pdfToJsonRoute, extensions: _pdf, isHeavy: true),
 
     // ---- Batch ----
-    ToolDef(id: 'batch', name: 'Batch Process', icon: Icons.layers, category: ToolCategories.batch, route: AppRoutes.batchProcessRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: null, isHeavy: true),
+    ToolDef(id: 'batch', name: 'Batch Process', icon: Icons.dynamic_feed_outlined, category: ToolCategories.batch, route: AppRoutes.batchProcessRoute, extensions: _pdf, multiSelect: true, minSelection: 2, maxSelection: UploadLimits.maxFiles, isHeavy: true),
 
     // ---- Image Studio (extra carries the op) ----
     ToolDef(id: 'img-compress', name: 'Compress Image', icon: Icons.compress, category: ToolCategories.imageStudio, route: AppRoutes.imageStudioRoute, extensions: ['.jpg', '.jpeg', '.png', '.bmp', '.gif'], extra: {'op': ImageStudioOp.compress}),
-    ToolDef(id: 'img-to-jpg', name: 'Convert to JPG', icon: Icons.image, category: ToolCategories.imageStudio, route: AppRoutes.imageStudioRoute, extensions: ['.png', '.bmp', '.gif', '.webp'], extra: {'op': ImageStudioOp.convertToJpg}),
+    ToolDef(id: 'img-to-jpg', name: 'Convert to JPG', icon: Icons.image_outlined, category: ToolCategories.imageStudio, route: AppRoutes.imageStudioRoute, extensions: ['.png', '.bmp', '.gif', '.webp'], extra: {'op': ImageStudioOp.convertToJpg}),
     ToolDef(id: 'img-from-jpg', name: 'Convert from JPG', icon: Icons.swap_horiz, category: ToolCategories.imageStudio, route: AppRoutes.imageStudioRoute, extensions: ['.jpg', '.jpeg'], extra: {'op': ImageStudioOp.convertFromJpg}),
     ToolDef(id: 'img-resize', name: 'Resize Image', icon: Icons.photo_size_select_large, category: ToolCategories.imageStudio, route: AppRoutes.imageStudioRoute, extensions: ['.jpg', '.jpeg', '.png', '.bmp'], extra: {'op': ImageStudioOp.resize}),
     ToolDef(id: 'img-filter', name: 'Image Filters', icon: Icons.auto_fix_high, category: ToolCategories.imageStudio, route: AppRoutes.imageStudioRoute, extensions: ['.jpg', '.jpeg', '.png', '.bmp'], extra: {'op': ImageStudioOp.filter}),
@@ -305,9 +306,9 @@ class ToolRegistry {
     // FormEditorView dispatches CreateFormEvent, not FillFlattenEvent — the previous
     // mapping quoted the wrong tool's price.
     'fill-form': 'create-form',
+    'fill-pdf': 'fill-flatten',
     'redact': 'redact-pdf',
-    // FlattenPdfView dispatches FlattenPdfEvent (and FillFlattenEvent when the PDF has a
-    // form), both priced; it was showing as free.
+    // FlattenPdfView dispatches FlattenPdfEvent, which is priced; it was showing as free.
     'flatten': 'flatten-pdf',
     // AnnotatePdfView applies the annotation layer through the stamp endpoint.
     'annotate': 'annotate-pdf', // its own endpoint now; priced the same as the stamp it used to use
@@ -351,6 +352,7 @@ class ToolRegistry {
     'image-overlay': 'Place and size an image anywhere on a page.',
     'annotate': 'Draw, highlight, add notes and sign — saved as real PDF annotations.',
     'fill-form': 'Build a fillable form — add text, checkbox, radio and more.',
+    'fill-pdf': 'Fill any PDF form with the right keyboard, date picker and signature, then save.',
     'pdf-info': 'View the PDF\'s metadata (title, author, dates).',
     'analyze': 'Report page/word counts and blank, duplicate & landscape pages.',
     'replace-pages': 'Replace a page range with the pages of another PDF.',
@@ -381,7 +383,7 @@ class ToolRegistry {
     'protect': 'Password-protect the PDF and set permissions.',
     'unprotect': 'Remove the password from a protected PDF.',
     'repair': 'Attempt to repair a damaged or unreadable PDF.',
-    'flatten': 'Fill existing form fields, then flatten them into the page.',
+    'flatten': 'Bake form fields and annotations into the page so they can no longer be changed.',
     'remove-metadata': 'Strip identifying metadata from the PDF.',
     'sanitize': 'Remove JavaScript, attachments and actions from the PDF.',
     'permission-inspector': 'See what the document allows: printing, copying, editing and form filling.',

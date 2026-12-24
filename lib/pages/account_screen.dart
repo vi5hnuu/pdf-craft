@@ -395,6 +395,8 @@ class _AccountScreenState extends State<AccountScreen> {
         NotificationService.showSnackbar(text: L10n.current.accountDeleted, kind: SnackKind.warning);
       } on AuthException catch (e) {
         NotificationService.showSnackbar(text: e.message, kind: SnackKind.error);
+      } catch (_) {
+        NotificationService.showSnackbar(text: L10n.current.accountDeleteFailed, kind: SnackKind.error);
       }
     });
   }

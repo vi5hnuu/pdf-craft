@@ -97,3 +97,9 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Same version in_app_purchase_android bundles, so this adds no size; PlayOffersChannel
+    // reads one-time offer details the plugin does not expose. Keep in step with the plugin.
+    implementation("com.android.billingclient:billing:8.0.0")
+}

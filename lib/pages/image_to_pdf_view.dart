@@ -79,8 +79,8 @@ class _ImageToPdfViewState extends State<ImageToPdfView>
                   itemCount: widget.files.length,
                   header: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: RichText(
-                      text: TextSpan(
+                    child: Text.rich(
+                      TextSpan(
                         text: L10n.of(context).reorderFilesTitle,
                         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                         children: [
@@ -189,7 +189,7 @@ class _ImageToPdfViewState extends State<ImageToPdfView>
 
   void _onConvertToPdf() async {
     final files = await readAllForUpload(widget.files);
-    if (files == null) return;
+    if (files == null || !mounted) return;
     runTool((cancelToken) => ImageToPdfEvent(
         imageToPdf: ImageToPdf(
           outFileName: outFileNameC.text.isEmpty ? "imageToPdf_file" : outFileNameC.text,

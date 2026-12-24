@@ -47,7 +47,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // A file shared before the app had ever been opened waited through onboarding; hand it over
     // now that there is a home screen under it.
     PendingIncomingFiles.ready = true;
-    PendingIncomingFiles.drain(context);
+    PendingIncomingFiles.drain();
   }
 
   @override

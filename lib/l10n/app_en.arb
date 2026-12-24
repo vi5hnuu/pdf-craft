@@ -701,7 +701,6 @@
   "fileInfo": "File info",
   "infoPath": "Path",
   "infoModified": "Modified",
-  "infoCreated": "Created",
   "copy": "Copy",
   "copiedToClipboard": "Copied to clipboard",
   "movedTo": "Moved to {path}",
@@ -1060,7 +1059,7 @@
   "toolNameRepair": "Repair PDF",
   "toolDescRepair": "Attempt to repair a damaged or unreadable PDF.",
   "toolNameFlatten": "Flatten PDF",
-  "toolDescFlatten": "Fill existing form fields, then flatten them into the page.",
+  "toolDescFlatten": "Bake form fields and annotations into the page so they can no longer be changed.",
   "toolNameRemoveMetadata": "Remove Metadata",
   "toolDescRemoveMetadata": "Strip identifying metadata from the PDF.",
   "toolNameSanitize": "Sanitize PDF",
@@ -1299,8 +1298,6 @@
       }
     }
   },
-  "flattenHint": "Fill any you like, then flatten to bake the values in permanently.",
-  "signatureNotFillable": "Signature field — not fillable here",
   "pageSizePoints": "Page size (points)",
   "pageSizeHint": "A4 = 595 × 842 pt, Letter = 612 × 792 pt",
   "widthPt": "Width (pt)",
@@ -1672,7 +1669,6 @@
   "extractTextHint": "Extracts the text of your PDF into a text file. Narrow it to a few pages if you only need part of the document.",
   "flatteningPdf": "Flattening your PDF",
   "flattenExplainer": "Flattening merges interactive form fields and annotations into static page content. The result is no longer editable but displays consistently everywhere.",
-  "fillAndFlatten": "Fill & flatten",
   "imageFlipped": "Image flipped",
   "creatingForm": "Creating fillable form",
   "radioGroup": "Radio group",
@@ -1706,7 +1702,7 @@
   "approxPlacementPage1": "Approximate placement on page 1 — font metrics differ slightly from the output",
   "headerText": "Header Text",
   "footerText": "Footer Text",
-  "qualityHigh": "High quality — minimal compression",
+  "qualityHigh": "High (300 dpi)",
   "qualityBalanced": "Good balance of quality and size",
   "qualityNoticeable": "Noticeable compression — smaller file",
   "qualityAggressive": "Aggressive compression — smallest file",
@@ -1847,7 +1843,6 @@
   "opGreaterThan": "is greater than",
   "opLessThan": "is less than",
   "calcTitle": "Calculate from other fields",
-  "calcFieldsHint": "Field names, comma separated",
   "calcSum": "Sum",
   "calcAverage": "Average",
   "calcProduct": "Product",
@@ -2089,7 +2084,7 @@
   "buttonTargetLabel": "URL",
   "buttonCaptionLabel": "Button text",
   "optionExportValues": "Exported values",
-  "optionExportValuesHint": "One per option, comma separated. Leave empty to export what is shown.",
+  "optionExportValuesHint": "Store a different value than the one shown, e.g. GB for United Kingdom.",
   "sectionStyle": "Colours & border",
   "purchaseRestored": "Your credits have been restored.",
   "notNow": "Not now",
@@ -2112,5 +2107,435 @@
   "updateAvailableTitle": "Update available",
   "updateAvailableBody": "A newer version of PDF Craft is ready, with the latest fixes.",
   "updateLater": "Later",
-  "rateAppTitle": "Rate PDF Craft"
+  "rateAppTitle": "Rate PDF Craft",
+  "offerTitle": "Up to {percent}% off credits",
+  "@offerTitle": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "offerTitleNamed": "{name}: up to {percent}% off credits",
+  "@offerTitleNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "offerEndsIn": "Ends in {time}",
+  "@offerEndsIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "offerLimitedTime": "Limited-time offer",
+  "offerDaysHours": "{days}d {hours}h",
+  "@offerDaysHours": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "offerHoursMinutes": "{hours}h {minutes}m",
+  "@offerHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "offerMinutes": "{minutes}m",
+  "@offerMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "offerCta": "View offer",
+  "offerPercentOff": "{percent}% off",
+  "@offerPercentOff": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "offerWasPrice": "Was {price}",
+  "@offerWasPrice": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "gateOfferLine": "Credits are up to {percent}% off right now",
+  "@gateOfferLine": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "gateGetCreditsOffer": "Get credits · {percent}% off",
+  "@gateGetCreditsOffer": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "creditBalanceA11y": "{count, plural, =1{1 credit, tap to get more} other{{count} credits, tap to get more}}",
+  "@creditBalanceA11y": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAdPrivacy": "Ad privacy choices",
+  "settingsAdPrivacySub": "Change how ads may use your data",
+  "qualityLow": "Low (72 dpi)",
+  "qualityMedium": "Medium (150 dpi)",
+  "permPrint": "Print",
+  "permModification": "Modify content",
+  "permExtract": "Copy text and images",
+  "permModifyAnnotations": "Add or edit comments",
+  "permFillInForm": "Fill in forms",
+  "permExtractForAccessibility": "Extract for accessibility",
+  "permAssembleDocument": "Insert, rotate or delete pages",
+  "permFaithfulPrint": "High-quality print",
+  "permReadOnly": "Read only",
+  "protectConfirmPassword": "Confirm owner password",
+  "protectPasswordsMismatch": "Passwords don’t match",
+  "protectUserPasswordOptional": "Leave empty to let anyone open the file; the owner password still guards permissions.",
+  "optionExportValueHint": "Value",
+  "@optionExportValueHint": {
+    "description": "Hint for the exported value beside a dropdown option"
+  },
+  "optionDuplicate": "Same as another option",
+  "@optionDuplicate": {
+    "description": "Inline error under a dropdown option whose text or exported value repeats another option's"
+  },
+  "issueInvalidName": "\"{name}\" needs a name without dots",
+  "@issueInvalidName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "issueInvalidPattern": "\"{name}\" has a pattern that is not a valid regular expression",
+  "@issueInvalidPattern": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldGroupName": "Group",
+  "@fieldGroupName": {
+    "description": "Name of the group a checkbox or radio option belongs to"
+  },
+  "fieldNameInvalid": "Enter a name without dots (.)",
+  "@fieldNameInvalid": {},
+  "fieldPatternInvalid": "Not a valid regular expression",
+  "@fieldPatternInvalid": {},
+  "fieldListOrderHint": "Drag to set the order a filler moves through the fields.",
+  "@fieldListOrderHint": {},
+  "fieldListSortByPosition": "Order by position on the page",
+  "@fieldListSortByPosition": {},
+  "conditionChecked": "Checked",
+  "@conditionChecked": {},
+  "conditionUnchecked": "Not checked",
+  "@conditionUnchecked": {},
+  "conditionAlways": "Always show",
+  "@conditionAlways": {},
+  "conditionTargetMissing": "\"{name}\" no longer exists",
+  "@conditionTargetMissing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "calcPickInputs": "Fields to calculate from",
+  "@calcPickInputs": {},
+  "calcNoInputs": "Add number fields to calculate from them",
+  "@calcNoInputs": {},
+  "formCopyToAllPages": "Copy to all pages",
+  "@formCopyToAllPages": {},
+  "formCopiedToPages": "Copied to {count} pages",
+  "@formCopiedToPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "formCopyToPagesFailed": "Couldn't read the other pages",
+  "@formCopyToPagesFailed": {},
+  "formPageLoadFailed": "This page couldn't be displayed",
+  "@formPageLoadFailed": {},
+  "fieldPresetTitle": "Common formats",
+  "@fieldPresetTitle": {},
+  "presetPinCode": "PIN code",
+  "@presetPinCode": {},
+  "presetMobile": "Mobile",
+  "@presetMobile": {},
+  "presetPan": "PAN",
+  "@presetPan": {},
+  "presetIfsc": "IFSC",
+  "@presetIfsc": {},
+  "presetAadhaar": "Aadhaar",
+  "@presetAadhaar": {},
+  "presetGstin": "GSTIN",
+  "@presetGstin": {},
+  "profileTitle": "Autofill profile",
+  "@profileTitle": {},
+  "profileSettingsSub": "Your details for filling forms in one tap. Stored only on this phone.",
+  "@profileSettingsSub": {},
+  "profileExplainer": "Save details you type into most forms. When you fill a PDF form, matching fields are filled for you. They're encrypted and stay on this phone.",
+  "@profileExplainer": {},
+  "profileSaved": "Profile saved",
+  "@profileSaved": {},
+  "profileFullName": "Full name",
+  "@profileFullName": {},
+  "profileEmail": "Email",
+  "@profileEmail": {},
+  "profilePhone": "Mobile number",
+  "@profilePhone": {},
+  "profileDateOfBirth": "Date of birth",
+  "@profileDateOfBirth": {},
+  "profileAddress": "Address",
+  "@profileAddress": {},
+  "profileCity": "City",
+  "@profileCity": {},
+  "profileState": "State",
+  "@profileState": {},
+  "profilePinCode": "PIN code",
+  "@profilePinCode": {},
+  "toolNameFillPdf": "Fill PDF Form",
+  "@toolNameFillPdf": {},
+  "toolDescFillPdf": "Fill any PDF form with the right keyboard, date picker and signature, then save.",
+  "@toolDescFillPdf": {},
+  "fillFromProfile": "Fill from my profile",
+  "@fillFromProfile": {},
+  "fillProfileFilled": "Filled {count} fields from your profile",
+  "@fillProfileFilled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fillProfileNothing": "No empty fields matched your profile",
+  "@fillProfileNothing": {},
+  "fillFixFields": "{count, plural, =1{1 field needs attention} other{{count} fields need attention}}",
+  "@fillFixFields": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fillErrRequired": "Required",
+  "@fillErrRequired": {},
+  "fillErrTooShort": "Enter at least {count} characters",
+  "@fillErrTooShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fillErrTooLong": "Use at most {count} characters",
+  "@fillErrTooLong": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fillErrNumber": "Enter a number",
+  "@fillErrNumber": {},
+  "fillErrEmail": "Enter a valid email address",
+  "@fillErrEmail": {},
+  "fillErrMin": "Must be at least {value}",
+  "@fillErrMin": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "fillErrMax": "Must be at most {value}",
+  "@fillErrMax": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "fillErrFormat": "Not in the expected format",
+  "@fillErrFormat": {},
+  "fillSaving": "Saving the filled form…",
+  "@fillSaving": {},
+  "fillLoadFailed": "Couldn't read this form's fields",
+  "@fillLoadFailed": {},
+  "fillPageHeader": "Page {page}",
+  "@fillPageHeader": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "fillFlattenTitle": "Flatten after filling",
+  "@fillFlattenTitle": {},
+  "fillFlattenOn": "Answers become part of the page and can't be changed.",
+  "@fillFlattenOn": {},
+  "fillFlattenOff": "The form stays fillable, so answers can be changed later.",
+  "@fillFlattenOff": {},
+  "fillSave": "Save filled PDF",
+  "@fillSave": {},
+  "fillRequiredDone": "All required fields are filled",
+  "@fillRequiredDone": {},
+  "fillRequiredLeft": "{left} of {total} required fields left",
+  "@fillRequiredLeft": {
+    "placeholders": {
+      "left": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "fillNoFields": "This PDF has no fillable fields",
+  "@fillNoFields": {},
+  "fillNoFieldsBody": "Add fields to it with the Form Editor, then fill it here.",
+  "@fillNoFieldsBody": {},
+  "fillCalculated": "Calculated automatically",
+  "@fillCalculated": {},
+  "fillTapToSign": "Tap to sign",
+  "@fillTapToSign": {},
+  "fillRemoveSignature": "Remove signature",
+  "@fillRemoveSignature": {},
+  "flattenFillFirst": "Fill them first to put your answers into the page, or flatten the form as it is.",
+  "@flattenFillFirst": {},
+  "formExistingDetected": "This PDF already has form fields. Load them to edit, or add new fields alongside them.",
+  "@formExistingDetected": {},
+  "formAddNewFields": "Add new",
+  "@formAddNewFields": {},
+  "formEditExisting": "Edit existing",
+  "@formEditExisting": {},
+  "formNoExistingFields": "No fields could be loaded from this PDF",
+  "@formNoExistingFields": {},
+  "formLoadedExisting": "Loaded {count} fields. Creating will replace the PDF's form with this one.",
+  "@formLoadedExisting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "formDetectFields": "Detect fields",
+  "@formDetectFields": {},
+  "formDetecting": "Looking for blanks to fill…",
+  "@formDetecting": {},
+  "formDetected": "Added {count} suggested fields. Check each one before creating.",
+  "@formDetected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "formDetectNone": "No new blanks found on the first pages",
+  "@formDetectNone": {},
+  "splitRangeReversed": "The first page must come before the last page",
+  "@splitRangeReversed": {},
+  "accountDeleteFailed": "Your account couldn't be deleted. Check your connection and try again.",
+  "@accountDeleteFailed": {},
+  "renameInvalidName": "A name can't contain / or \\",
+  "@renameInvalidName": {},
+  "procProcessingCanLeave": "Processing on the server. You can leave this screen; the result is saved to Results.",
+  "@procProcessingCanLeave": {},
+  "procContinuesInBackground": "Still processing. The result will be saved to Results.",
+  "@procContinuesInBackground": {},
+  "errCodeNoCredits": "You don't have enough credits for this.",
+  "@errCodeNoCredits": {},
+  "errCodeEncrypted": "This PDF is password-protected. Unlock it first.",
+  "@errCodeEncrypted": {},
+  "errCodeWrongPassword": "That password isn't right for this PDF.",
+  "@errCodeWrongPassword": {},
+  "errCodeInvalidFile": "This file couldn't be read. It may be damaged or not the right type.",
+  "@errCodeInvalidFile": {},
+  "errCodeBusy": "The server is busy. Try again in a moment.",
+  "@errCodeBusy": {},
+  "errCodeSignIn": "Please sign in again to continue.",
+  "@errCodeSignIn": {},
+  "errCodeServer": "Something went wrong on the server. Try again.",
+  "@errCodeServer": {},
+  "errCodeBadRequest": "Some settings weren't accepted",
+  "@errCodeBadRequest": {},
+  "batchStoppedNoCredits": "Batch stopped: you're out of credits. Finished files are kept.",
+  "@batchStoppedNoCredits": {},
+  "compareOpenFailed": "One of the files couldn't be opened",
+  "@compareOpenFailed": {},
+  "errCodeNothingChanged": "Nothing needed changing in this file, so no credit was used.",
+  "@errCodeNothingChanged": {},
+  "imageSizeRange": "Use a width and height between 1 and 10000 pixels",
+  "@imageSizeRange": {},
+  "inkBlack": "Black ink",
+  "@inkBlack": {},
+  "inkBlue": "Blue ink",
+  "@inkBlue": {},
+  "inkRed": "Red ink",
+  "@inkRed": {},
+  "imageUnreadable": "This image couldn't be read",
+  "@imageUnreadable": {},
+  "actionGo": "Go",
+  "@actionGo": {},
+  "outlineLoadFailed": "Couldn't read this document's bookmarks",
+  "@outlineLoadFailed": {},
+  "fillChooseOption": "Choose an option",
+  "@fillChooseOption": {
+    "description": "Tooltip on the button listing an editable dropdown's choices in Fill PDF Form"
+  },
+  "profileSaveFailed": "Couldn't update your details on this device. Try again.",
+  "@profileSaveFailed": {
+    "description": "Snackbar when the encrypted autofill profile could not be written or deleted"
+  },
+  "profileClearTitle": "Clear your details?",
+  "@profileClearTitle": {
+    "description": "Title of the confirmation before deleting the autofill profile"
+  },
+  "profileClearBody": "Everything saved for filling forms is removed from this device.",
+  "@profileClearBody": {
+    "description": "Body of the confirmation before deleting the autofill profile"
+  },
+  "errCodeTooLarge": "This file is too large or too complex to process.",
+  "@errCodeTooLarge": {
+    "description": "Error for a 413 from the server, which means either over the upload limit or too complex to process in memory"
+  },
+  "errCodeNotAllowed": "This isn't allowed for your account.",
+  "@errCodeNotAllowed": {
+    "description": "Error for a 403 from the server: access denied, purchase tied to another account, guests cannot buy"
+  }
 }

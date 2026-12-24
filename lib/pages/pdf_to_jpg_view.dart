@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:pdf_craft/l10n/enum_labels.dart';
 import 'package:pdf_craft/theme/app_spacing.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:open_file/open_file.dart';
 import 'package:pdf_craft/l10n/tool_strings.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
-import 'package:pdf_craft/extensions/string_etension.dart';
 import 'package:pdf_craft/models/enums/direction.dart';
 import 'package:pdf_craft/models/enums/quality.dart';
 import 'package:pdf_craft/models/request/pdf_to_jpg.dart';
@@ -106,7 +106,7 @@ class _PdfToJpgViewState extends State<PdfToJpgView>
                                 child: DropdownButtonFormField(
                                     
                                     decoration: const InputDecoration(border: OutlineInputBorder()),initialValue: qualityDpi,
-                                    items: Quality.values.map((quality)=>DropdownMenuItem(value: quality.dpi,child: Text(quality.name.capitalize()),)).toList(), onChanged: (value){
+                                    items: Quality.values.map((quality)=>DropdownMenuItem(value: quality.dpi,child: Text(quality.localizedLabel(context)),)).toList(), onChanged: (value){
                                   if(value!=null) setState(() =>qualityDpi=value);
                                 }),
                               )
@@ -167,7 +167,7 @@ class _PdfToJpgViewState extends State<PdfToJpgView>
                               const SizedBox(width: 16,),
                               Flexible(child: DropdownButtonFormField(
                                   
-                                  decoration: const InputDecoration(border: OutlineInputBorder()),initialValue: direction,items: Direction.values.map((direction)=>DropdownMenuItem(value: direction.direction,child: Text(direction.name.capitalize(),),)).toList(), onChanged: (value){
+                                  decoration: const InputDecoration(border: OutlineInputBorder()),initialValue: direction,items: Direction.values.map((direction)=>DropdownMenuItem(value: direction.direction,child: Text(direction.localizedLabel(context)),)).toList(), onChanged: (value){
                                 if(value!=null) setState(()=>direction=value);
                               }))
                             ],
@@ -223,7 +223,7 @@ class _PdfToJpgViewState extends State<PdfToJpgView>
   void _onPdfToJpf() async {
     if (_formKey.currentState?.validate() != true) return;
     final file = await readForUpload(widget.file);
-    if (file == null) return;
+    if (file == null || !mounted) return;
     runTool((cancelToken) => PdfToJpgEvent(pdfToJpg: PdfToJpg(file: file, meta: PdfToJpgMeta(outFileName: outFileNameC.text.isEmpty ? "pdfToJpg_file" : outFileNameC.text, quality: Quality.fromDpi(qualityDpi), single: isSingle, direction: isSingle ?  Direction.fromJson(direction!) : null, imageGap: isSingle ? int.tryParse(gapController.value.text) ?? 0 : null, pages: _pages.toList()..sort())), cancelToken: cancelToken));
   }
 

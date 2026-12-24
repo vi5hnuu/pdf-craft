@@ -474,7 +474,7 @@ class _PdfPreviewState extends State<PdfPreview> {
       title: L10n.of(context).goToPage,
       hint: '1 – $totalPages',
       keyboardType: TextInputType.number,
-      confirmLabel: 'Go',
+      confirmLabel: L10n.of(context).actionGo,
     );
     if (input == null) return;
     final page = int.tryParse(input);
@@ -561,7 +561,7 @@ class _OutlineSheetState extends State<_OutlineSheet> {
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
-                          L10n.of(context).noBookmarks,
+                          snap.hasError ? L10n.of(context).outlineLoadFailed : L10n.of(context).noBookmarks,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium
                               ?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),

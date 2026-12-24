@@ -90,7 +90,12 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _loadRecents() async {
-    final files = await RecentFilesService().getRecentFiles(limit: 50);
+    List<File> files;
+    try {
+      files = await RecentFilesService().getRecentFiles(limit: 50);
+    } catch (_) {
+      files = const [];
+    }
     if (mounted) setState(() => _recents = files);
   }
 
@@ -174,7 +179,7 @@ class _SearchScreenState extends State<SearchScreen> {
             _buildFilterSortBar(theme),
             Expanded(child: _buildBody(theme)),
             if (selecting) const SelectionBar(),
-            const BannerAdd(),
+            const BannerAdd(reserveSpace: true),
           ],
         ),
       ),

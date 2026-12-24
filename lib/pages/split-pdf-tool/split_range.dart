@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:pdf_craft/widgets/tool_error_state.dart';
+import 'package:pdf_craft/singletons/notification_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
 import 'package:pdf_craft/extensions/map_entensions.dart';
@@ -139,6 +140,11 @@ class _SplitPdfRangeState extends State<SplitPdfRange> {
                       final from= min(int.tryParse(rangeStart.text) ?? 1, document!.pagesCount)-1;
                       final to=min(int.tryParse(rangeEnd.text) ?? 1, document!.pagesCount)-1;
                       if(from<0 || to<0) return;
+                      if (from > to) {
+                        NotificationService.showSnackbar(
+                            text: L10n.of(context).splitRangeReversed, kind: SnackKind.warning);
+                        return;
+                      }
                       _addRange(RangeModel(from:from, to:to ));
                     }, child: Text(L10n.of(context).addRange)),
                   ],
@@ -362,7 +368,9 @@ class _SplitPdfRangeState extends State<SplitPdfRange> {
   }
 
   List<RangeModel> _mergeGroups(List<RangeModel> ranges){
-    ranges.sort((a, b) => (a.from<b.from) ? a.from-b.from : a.to-b.to);
+    // By start, then end. The old comparator mixed the two and was inconsistent, so adding 5-6
+    // and then 1-10 merged to 5-10 and lost pages 1-4.
+    ranges.sort((a, b) => a.from != b.from ? a.from.compareTo(b.from) : a.to.compareTo(b.to));
 
     List<RangeModel> mergedRanges=[];
     for(final range in ranges){

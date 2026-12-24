@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
 import 'package:pdf_craft/singletons/favorites_service.dart';
@@ -34,11 +35,6 @@ class _FileTileState extends State<FileTile> {
   // Loaded asynchronously to avoid blocking main thread on every build
   String? _sizeStr;
   String? _dateStr;
-
-  static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
 
   @override
   void initState() {
@@ -85,7 +81,8 @@ class _FileTileState extends State<FileTile> {
       if (!mounted) return;
       final d = stat.modified;
       setState(() {
-        _dateStr = '${d.day} ${_months[d.month - 1]} ${d.year}';
+        // In the app's language; English month names were shown to Hindi readers.
+        _dateStr = DateFormat.yMMMd(L10n.current.localeName).format(d);
         _sizeStr = Utility.bytesToSize(len);
       });
     } catch (_) {}

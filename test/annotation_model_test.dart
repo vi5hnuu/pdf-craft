@@ -29,7 +29,7 @@ void main() {
 
     test('a copy does not share mutable state with its original', () {
       final a = ink();
-      final b = a.copy() as InkAnnotation;
+      final b = a.copy();
       b.points.add(const Offset(0.9, 0.9));
       expect(a.points.length, 2, reason: 'undoing would have mutated the live mark');
     });

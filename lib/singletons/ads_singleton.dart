@@ -3,6 +3,8 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:pdf_craft/singletons/full_screen_ad_policy.dart';
 import 'package:pdf_craft/singletons/logger_singleton.dart';
 import 'package:pdf_craft/singletons/pro_service.dart';
+import 'package:pdf_craft/singletons/ads_bootstrap.dart';
+import 'package:pdf_craft/utils/ad_retry.dart';
 import 'package:pdf_craft/utils/ad_units.dart';
 
 abstract class AdEvent {}
@@ -17,6 +19,7 @@ class AdsSingleton {
   final StreamController<AdEvent> _events;
   InterstitialAd? _cachedAd;
   bool _isLoading = false;
+  late final AdRetry _retry = AdRetry(_preload);
 
   static final AdsSingleton _instance = AdsSingleton._();
 
@@ -25,7 +28,7 @@ class AdsSingleton {
       if (event is LoadInterstitialAd) _preload();
       if (event is ShowInterstitialAd) _show();
     });
-    _preload(); // preload on startup so first tool open is ready
+    // The first preload is dispatched by AdsBootstrap, once consent allows requests.
   }
 
   factory AdsSingleton() => _instance;
@@ -33,7 +36,7 @@ class AdsSingleton {
   /// Loads an ad and stores it — does NOT show immediately.
   void _preload() {
     if (ProService().isPro) return; // no ads for Pro users
-    if (_isLoading || _cachedAd != null) return;
+    if (!AdsBootstrap.ready || _isLoading || _cachedAd != null) return;
     _isLoading = true;
     InterstitialAd.load(
       adUnitId: AdUnits.interstitial,
@@ -43,12 +46,14 @@ class AdsSingleton {
       ]),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
+          _retry.reset();
           _cachedAd = ad;
           _isLoading = false;
         },
         onAdFailedToLoad: (error) {
           _isLoading = false;
           LoggerSingleton().logger.e('Interstitial failed to load: $error');
+          _retry.scheduleRetry();
         },
       ),
     );

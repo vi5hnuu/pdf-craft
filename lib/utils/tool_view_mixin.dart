@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pdf_craft/routes/app_router.dart';
 import 'package:pdf_craft/l10n/l10n.dart';
 import 'package:pdf_craft/models/http_state.dart';
 import 'package:pdf_craft/routes.dart';
@@ -29,6 +30,11 @@ import 'package:pdf_craft/widgets/processing_overlay.dart';
 /// Combined with [ToolResultHandler] it also drives the rate-app prompt.
 mixin ToolViewMixin<T extends StatefulWidget> on State<T>, ToolResultHandler<T> {
   CancelToken? _cancelToken;
+
+  /// True while files are being read for a run that has not been dispatched yet. Run buttons
+  /// stay enabled during that read, so a second tap started a second run and the first lost
+  /// its cancel token; taps during the read are now ignored.
+  bool _readingUpload = false;
 
   PdfBloc get pdfBloc => BlocProvider.of<PdfBloc>(context);
 
@@ -65,6 +71,16 @@ mixin ToolViewMixin<T extends StatefulWidget> on State<T>, ToolResultHandler<T> 
   /// Returning null rather than throwing lets the caller simply `return` and leave the screen
   /// as it was.
   Future<MultipartFile?> readForUpload(File source) async {
+    if (_readingUpload) return null;
+    _readingUpload = true;
+    try {
+      return await _readOne(source);
+    } finally {
+      _readingUpload = false;
+    }
+  }
+
+  Future<MultipartFile?> _readOne(File source) async {
     try {
       if (!await source.exists()) {
         throw PathNotFoundException(source.path, const OSError('No such file'));
@@ -84,13 +100,19 @@ mixin ToolViewMixin<T extends StatefulWidget> on State<T>, ToolResultHandler<T> 
   /// All-or-nothing on purpose: silently dropping one file of a merge would produce a result
   /// the user did not ask for and could not tell was incomplete.
   Future<List<MultipartFile>?> readAllForUpload(Iterable<File> sources) async {
-    final parts = <MultipartFile>[];
-    for (final source in sources) {
-      final part = await readForUpload(source);
-      if (part == null) return null;
-      parts.add(part);
+    if (_readingUpload) return null;
+    _readingUpload = true;
+    try {
+      final parts = <MultipartFile>[];
+      for (final source in sources) {
+        final part = await _readOne(source);
+        if (part == null) return null;
+        parts.add(part);
+      }
+      return parts;
+    } finally {
+      _readingUpload = false;
     }
-    return parts;
   }
 
   /// Cancels the current request, if any.
@@ -162,29 +184,49 @@ mixin ToolViewMixin<T extends StatefulWidget> on State<T>, ToolResultHandler<T> 
         action: isCredit
             ? SnackBarAction(
                 label: L10n.current.gateGetCredits,
-                onPressed: () =>
-                    GoRouter.of(context).pushNamed(AppRoutes.creditsRoute.name),
+                // The snackbar outlives this screen; route from the root, not a dead context.
+                onPressed: () {
+                  final host = rootNavigatorKey.currentContext;
+                  if (host != null) GoRouter.of(host).pushNamed(AppRoutes.creditsRoute.name);
+                },
               )
             : null,
       );
     }
   }
 
+  /// The run the overlay last showed, so leaving the screen can tell an upload in progress from
+  /// one the server already has.
+  HttpState? _shownRun;
+
+  /// The upload has finished and the server is working. The credit is charged when it is done,
+  /// so cancelling now would cost the user the credit and lose the result.
+  bool get _serverHasIt => _shownRun?.loading == true && (_shownRun?.progress ?? 0) >= 1;
+
   @override
   void dispose() {
-    // Leaving the screen used to leave the upload running: cancelTool had exactly one caller,
-    // the overlay's Cancel button, so backing out mid-upload left a request of up to the
-    // 50 MB limit streaming with nothing left to receive the result.
-    cancelTool();
+    // Leaving mid-upload cancels it: nothing has been spent and the bytes would go nowhere. Once
+    // the server has the file the run is left to finish — the bloc outlives this screen and
+    // saves the result, which then appears in Results.
+    if (_serverHasIt) {
+      // After the frame: dispose runs while the tree is locked, and showing a snackbar rebuilds.
+      WidgetsBinding.instance.addPostFrameCallback((_) => NotificationService.showSnackbar(
+          text: L10n.current.procContinuesInBackground, kind: SnackKind.info));
+    } else {
+      cancelTool();
+    }
     super.dispose();
   }
 
-  /// The processing overlay for [s], with Cancel wired to the active request.
+  /// The processing overlay for [s], with Cancel wired to the active request while it can still
+  /// be cancelled for free.
   Widget processingOverlay(HttpState? s, {String? label}) {
+    _shownRun = s;
+    final cancellable = _cancelToken != null && !_cancelToken!.isCancelled && !_serverHasIt;
     return ProcessingOverlay(
       httpState: s,
       label: label,
-      onCancel: (_cancelToken != null && !_cancelToken!.isCancelled) ? cancelTool : null,
+      onCancel: cancellable ? cancelTool : null,
     );
   }
 }

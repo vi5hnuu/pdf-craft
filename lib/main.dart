@@ -140,10 +140,7 @@ class _NestedTabNavigationExampleAppState
     // and takes the just-pushed chooser with it. Before that point the splash (or onboarding)
     // drains the queue itself, so the file is never lost — it just waits a moment.
     if (!PendingIncomingFiles.ready) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = rootNavigatorKey.currentContext;
-      if (ctx != null) PendingIncomingFiles.drain(ctx);
-    });
+    PendingIncomingFiles.drain();
   }
 
   /// Re-reads the launch config and, if this build is no longer supported, routes to the gate.
@@ -172,6 +169,7 @@ class _NestedTabNavigationExampleAppState
         // Re-check on the way back in, so a build that becomes unsupported while the app sits in
         // the background is caught at the next foreground rather than the next cold start.
         _recheckSupportedBuild();
+        PurchaseService().refreshOffers();
         // The policy enforces minimum background time, cooldown, external flows and Pro.
         if (FullScreenAdPolicy().consumeResumeForAppOpen()) {
           AppOpenAdManager().showAdIfAvailable();

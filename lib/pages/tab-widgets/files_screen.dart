@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:pdf_craft/singletons/logger_singleton.dart';
 import 'package:pdf_craft/theme/app_semantic_colors.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:go_router/go_router.dart';
@@ -106,7 +107,15 @@ class _FilesScreenState extends State<FilesScreen> with WidgetsBindingObserver {
   Future<void> _refresh() async {
     if (!mounted) return;
     if (!await StoragePermissions.isStoragePermissionGranted()) return;
-    await _reloadListings();
+    try {
+      await _reloadListings();
+    } catch (e) {
+      // Unhandled, a failed listing left the storage counts spinning forever.
+      LoggerSingleton().logger.w('Refreshing listings failed: $e');
+      if (!storageStats.isClosed) {
+        storageStats.sink.add(storageStats.value.copyWith(isLoading: false));
+      }
+    }
   }
 
   @override
@@ -276,7 +285,7 @@ class _FilesScreenState extends State<FilesScreen> with WidgetsBindingObserver {
                 );
               },
             ),
-            const BannerAdd(),
+            const BannerAdd(reserveSpace: true),
             const SizedBox(height: 24),
           ],
         ),
@@ -343,8 +352,10 @@ class _FilesScreenState extends State<FilesScreen> with WidgetsBindingObserver {
     ];
     for (var dirPath in mainDirs) {
       final dir = Directory(dirPath);
+      // Awaited: the listing that follows reads these folders and failed on first launch
+      // while they were still being created.
       if (!(await dir.exists())) {
-        dir.create(recursive: true);
+        await dir.create(recursive: true);
       }
     }
   }

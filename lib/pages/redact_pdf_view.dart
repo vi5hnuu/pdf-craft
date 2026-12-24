@@ -36,8 +36,6 @@ class _RedactPdfViewState extends State<RedactPdfView>
   bool _loadingPage = true;
 
   final Map<int, List<_RedactRegion>> _pageRects = {};
-  /// Canvas size each page's boxes were drawn against, keyed by 1-based page number.
-  final Map<int, Size> _pageCanvas = {};
   List<_RedactRegion> get _rects => _pageRects[_currentPage] ??= [];
 
   String? _selectedId;
@@ -111,7 +109,16 @@ class _RedactPdfViewState extends State<RedactPdfView>
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text('${ToolStrings.name(context, 'redact')}${_totalPages > 0 ? ' — P.$_currentPage/$_totalPages' : ''}'),
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(ToolStrings.name(context, 'redact'), maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (_totalPages > 1)
+              Text(L10n.of(context).pageOfPages(_currentPage, _totalPages),
+                  style: Theme.of(context).textTheme.bodySmall, maxLines: 1),
+          ],
+        ),
         actions: [
           if (_rects.isNotEmpty)
             IconButton(
@@ -174,11 +181,6 @@ class _RedactPdfViewState extends State<RedactPdfView>
         imgH = canvasH;
         imgW = canvasH * pageAspect;
       }
-      // Per page, not just the last one: the canvas is fitted to each page's own aspect, so a
-      // document with pages of different shapes lays each of them out at a different size. Boxes
-      // are stored in canvas pixels, and turning them into fractions at save time needs the
-      // canvas they were actually drawn on.
-      _pageCanvas[_currentPage] = Size(imgW, imgH);
 
       return Center(
         child: SizedBox(
@@ -204,7 +206,10 @@ class _RedactPdfViewState extends State<RedactPdfView>
                   if (_dragStart != null && _dragEnd != null) {
                     final r = _normalizeRect(_dragStart!, _dragEnd!);
                     if (r.width > _minSize && r.height > _minSize) {
-                      final region = _RedactRegion(r);
+                      // Stored as page fractions: pixels belong to one layout, and rotating a
+                      // tablet re-fitted the canvas and moved every bar off what it covered.
+                      final region = _RedactRegion(Rect.fromLTWH(
+                          r.left / imgW, r.top / imgH, r.width / imgW, r.height / imgH));
                       setState(() {
                         _rects.add(region);
                         _selectedId = region.id;
@@ -299,15 +304,13 @@ class _RedactPdfViewState extends State<RedactPdfView>
     // page — so on a document whose pages differ in size, bars drawn earlier landed in the
     // wrong place and left the content they were meant to remove visible.
     _pageRects.forEach((page, rects) {
-      final canvas = _pageCanvas[page];
-      if (canvas == null || canvas.width <= 0 || canvas.height <= 0) return;
       for (final r in rects) {
         regions.add(RedactRegion(
           page: page - 1,
-          xFrac: r.rect.left / canvas.width,
-          yFrac: r.rect.top / canvas.height,
-          widthFrac: r.rect.width / canvas.width,
-          heightFrac: r.rect.height / canvas.height,
+          xFrac: r.rect.left,
+          yFrac: r.rect.top,
+          widthFrac: r.rect.width,
+          heightFrac: r.rect.height,
         ));
       }
     });
@@ -328,7 +331,8 @@ class _RedactPdfViewState extends State<RedactPdfView>
   }
 }
 
-/// A single redaction region. [rect] is mutable so it can be moved/resized.
+/// A single redaction region. [rect] is in fractions of the page, and mutable so it can be
+/// moved and resized.
 class _RedactRegion {
   Rect rect;
   final String id;
@@ -357,9 +361,14 @@ class _RedactBox extends StatelessWidget {
     required this.onDelete,
   });
 
+  void _setPixels(Rect px) {
+    region.rect = Rect.fromLTWH(px.left / canvasW, px.top / canvasH, px.width / canvasW, px.height / canvasH);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final r = region.rect;
+    final f = region.rect;
+    final r = Rect.fromLTWH(f.left * canvasW, f.top * canvasH, f.width * canvasW, f.height * canvasH);
     return Positioned(
       left: r.left,
       top: r.top,
@@ -371,7 +380,7 @@ class _RedactBox extends StatelessWidget {
           // Move, clamped so the box stays fully on the page.
           final nl = (r.left + d.delta.dx).clamp(0.0, canvasW - r.width);
           final nt = (r.top + d.delta.dy).clamp(0.0, canvasH - r.height);
-          region.rect = Rect.fromLTWH(nl, nt, r.width, r.height);
+          _setPixels(Rect.fromLTWH(nl, nt, r.width, r.height));
           onChanged();
         },
         child: Stack(clipBehavior: Clip.none, children: [
@@ -412,7 +421,7 @@ class _RedactBox extends StatelessWidget {
                 onPanUpdate: (d) {
                   final nw = (r.width + d.delta.dx).clamp(minSize, canvasW - r.left);
                   final nh = (r.height + d.delta.dy).clamp(minSize, canvasH - r.top);
-                  region.rect = Rect.fromLTWH(r.left, r.top, nw, nh);
+                  _setPixels(Rect.fromLTWH(r.left, r.top, nw, nh));
                   onChanged();
                 },
                 child: Container(
