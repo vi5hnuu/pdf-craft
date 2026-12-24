@@ -252,14 +252,20 @@ class _FormEditorViewState extends State<FormEditorView>
       _pageFailed = false;
     });
     try {
-      final page = await _doc!.getPage(pageNo);
-      _pagePoints[pageNo] = Size(page.width, page.height);
-      final img = await page.render(
-        width: page.width * 2,
-        height: page.height * 2,
-        format: PdfPageImageFormat.jpeg,
-      );
-      await page.close();
+      final doc = _doc!;
+      final img = await _onPage(() async {
+        final page = await doc.getPage(pageNo);
+        _pagePoints[pageNo] = Size(page.width, page.height);
+        try {
+          return await page.render(
+            width: page.width * 2,
+            height: page.height * 2,
+            format: PdfPageImageFormat.jpeg,
+          );
+        } finally {
+          await page.close();
+        }
+      });
       if (!mounted) return;
       setState(() {
         _pageImage = img;
@@ -278,17 +284,38 @@ class _FormEditorViewState extends State<FormEditorView>
     }
   }
 
-  /// Measures every page the author has not opened, so fields placed on them by
-  /// [_copyToAllPages] can be converted to points on Create.
-  Future<void> _measureAllPages() async {
+  /// Tail of the queue that runs page access one task at a time. pdfx pages opened
+  /// concurrently on one document race, so measuring in the background while a page renders
+  /// could fail either.
+  Future<void> _pageQueue = Future.value();
+
+  Future<T> _onPage<T>(Future<T> Function() task) {
+    final result = _pageQueue.then((_) => task());
+    _pageQueue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  /// Measures [pages] (every page when null) that have not been measured yet. A field on an
+  /// unmeasured page cannot be converted to points, so Create would leave it out.
+  Future<void> _measurePages([Iterable<int>? pages]) async {
     final doc = _doc;
     if (doc == null) return;
-    for (var n = 1; n <= _totalPages; n++) {
+    for (final n in pages ?? [for (var n = 1; n <= _totalPages; n++) n]) {
       if (_pagePoints.containsKey(n)) continue;
-      final page = await doc.getPage(n);
-      _pagePoints[n] = Size(page.width, page.height);
-      await page.close();
+      await _onPage(() async {
+        final page = await doc.getPage(n);
+        _pagePoints[n] = Size(page.width, page.height);
+        await page.close();
+      });
     }
+  }
+
+  /// Measures every page after fields arrive from the server. A failure is left for Create,
+  /// which measures the pages it needs again and reports it there.
+  Future<void> _measureAllPagesQuietly() async {
+    try {
+      await _measurePages();
+    } catch (_) {}
   }
 
   /// Places a copy of [source] at the same spot on every other page.
@@ -298,7 +325,7 @@ class _FormEditorViewState extends State<FormEditorView>
   Future<void> _copyToAllPages(EditorField source) async {
     if (_totalPages < 2) return;
     try {
-      await _measureAllPages();
+      await _measurePages();
     } catch (_) {
       NotificationService.showSnackbar(text: L10n.current.formCopyToPagesFailed);
       return;
@@ -546,7 +573,7 @@ class _FormEditorViewState extends State<FormEditorView>
         }
       });
     });
-    unawaited(_measureAllPages());
+    unawaited(_measureAllPagesQuietly());
     NotificationService.showSnackbar(
       text: added == 0 ? L10n.current.formDetectNone : L10n.current.formDetected(added),
       kind: added == 0 ? SnackKind.info : SnackKind.success,
@@ -566,7 +593,7 @@ class _FormEditorViewState extends State<FormEditorView>
       _replacesExisting = true;
       _autoName = 1 + _highestAutoNameIn(_toSchema());
     });
-    unawaited(_measureAllPages());
+    unawaited(_measureAllPagesQuietly());
     NotificationService.showSnackbar(
         text: L10n.current.formLoadedExisting(imported.values.fold(0, (a, l) => a + l.length)),
         kind: SnackKind.success);
@@ -2087,6 +2114,15 @@ class _FormEditorViewState extends State<FormEditorView>
   }
 
   Future<void> _onSave() async {
+    try {
+      await _measurePages([
+        for (final e in _pageFields.entries)
+          if (e.value.isNotEmpty) e.key,
+      ]);
+    } catch (_) {
+      NotificationService.showSnackbar(text: L10n.current.formCopyToPagesFailed);
+      return;
+    }
     if (!await _confirmIssues()) return;
     if (!mounted) return;
     // The mapping to the backend's request lives in the engine, where a golden
