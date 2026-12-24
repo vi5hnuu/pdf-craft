@@ -9,6 +9,7 @@ import 'package:pdf_craft/pages/form-editor/form_field_type.dart';
 import 'package:pdf_craft/pages/form-editor/field_type_change.dart';
 import 'package:pdf_craft/pages/form-editor/geometry_editor.dart';
 import 'package:pdf_craft/pages/form-editor/options_editor.dart';
+import 'package:pdf_craft/pages/form-editor/rule_editors.dart';
 
 /// Properties editor for a single field, opened as a modal sheet. Owns its own
 /// controllers (created from the field) so switching fields always shows the
@@ -55,10 +56,9 @@ class FieldInspector extends StatefulWidget {
   /// own header and needs no Done button at the foot of a long scroll.
   final bool docked;
 
-  /// Turns a field name typed by the author into a stable reference, resolved against the
-  /// layout as it stands *now*. Doing this on entry rather than on save is what makes a
-  /// later rename harmless.
-  final engine.FieldRef Function(String name) resolve;
+
+  /// Every field on the form, across pages, for picking what a rule depends on.
+  final Iterable<EditorField> Function() allFields;
 
   /// Called before any property changes, with a key naming the property, so the host can take
   /// one undo snapshot per property being edited rather than one per keystroke.
@@ -69,8 +69,8 @@ class FieldInspector extends StatefulWidget {
     required this.rectInPoints,
     required this.onRectChanged,
     required this.sizesOfOtherFields,
-    required this.resolve,
     required this.onBeforeEdit,
+    required this.allFields,
     required this.onAddOption,
     required this.optionsInGroup,
     required this.groupLetter,
@@ -100,9 +100,6 @@ class _FieldInspectorState extends State<FieldInspector> {
   late final _minValue = TextEditingController(text: widget.field.minValue);
   late final _maxValue = TextEditingController(text: widget.field.maxValue);
   late final _minLength = TextEditingController(text: widget.field.minLength);
-  late final _condField = TextEditingController(text: widget.field.conditionField);
-  late final _condValue = TextEditingController(text: widget.field.conditionValue);
-  late final _calcFields = TextEditingController(text: widget.field.calcFields);
   late final _borderWidth = TextEditingController(
       text: widget.field.appearance.borderWidth?.toStringAsFixed(1) ?? '');
   late final _buttonTarget = TextEditingController(text: widget.field.buttonTarget);
@@ -123,9 +120,6 @@ class _FieldInspectorState extends State<FieldInspector> {
     _minValue.dispose();
     _maxValue.dispose();
     _minLength.dispose();
-    _condField.dispose();
-    _condValue.dispose();
-    _calcFields.dispose();
     _borderWidth.dispose();
     _buttonTarget.dispose();
     _caption.dispose();
@@ -573,49 +567,11 @@ class _FieldInspectorState extends State<FieldInspector> {
         ]),
 
         _section(theme, 'logic', L10n.of(context).sectionLogic, [
-        Text(L10n.of(context).conditionShowWhen, style: theme.textTheme.bodySmall),
-        const SizedBox(height: 4),
-        _field(_condField, L10n.of(context).conditionFieldName, (v) {
-          f.conditionField = v;
-          final name = v.trim();
-          f.conditionRef = name.isEmpty ? null : widget.resolve(name);
-        }),
-        DropdownButtonFormField<engine.ConditionOperator>(
-          initialValue: f.conditionOperator,
-          isExpanded: true,
-          decoration: const InputDecoration(isDense: true, border: OutlineInputBorder()),
-          items: engine.ConditionOperator.values
-              .map((o) => DropdownMenuItem(value: o, child: Text(_operatorLabel(context, o))))
-              .toList(),
-          onChanged: (v) => _edit('conditionOperator', () => f.conditionOperator = v ?? engine.ConditionOperator.equals),
-        ),
-        const SizedBox(height: 8),
-        _field(_condValue, L10n.of(context).conditionValue, (v) => f.conditionValue = v),
-
-        if (f.type.hasValue && !f.type.hasOptions) ...[
-          const SizedBox(height: 8),
-          Text(L10n.of(context).calcTitle, style: theme.textTheme.bodySmall),
-          const SizedBox(height: 4),
-          DropdownButtonFormField<engine.CalculationFunction>(
-            initialValue: f.calcFunction,
-            isExpanded: true,
-            decoration: const InputDecoration(isDense: true, border: OutlineInputBorder()),
-            items: engine.CalculationFunction.values
-                .map((c) => DropdownMenuItem(value: c, child: Text(_calcLabel(context, c))))
-                .toList(),
-            onChanged: (v) => _edit('calcFunction', () => f.calcFunction = v ?? engine.CalculationFunction.sum),
-          ),
-          const SizedBox(height: 8),
-          _field(_calcFields, L10n.of(context).calcFieldsHint, (v) {
-            f.calcFields = v;
-            f.calcRefs = v
-                .split(',')
-                .map((e) => e.trim())
-                .where((e) => e.isNotEmpty)
-                .map(widget.resolve)
-                .toList();
-          }),
-        ],
+          ConditionEditor(field: f, targets: _targets, onEdit: _edit),
+          if (f.type.hasValue && !f.type.hasOptions) ...[
+            const SizedBox(height: 12),
+            CalculationEditor(field: f, targets: _targets, onEdit: _edit),
+          ],
         ]),
 
         if (!widget.docked) ...[
@@ -699,24 +655,6 @@ class _FieldInspectorState extends State<FieldInspector> {
       Divider(height: 1, color: theme.dividerColor),
     ]);
   }
-
-  String _operatorLabel(BuildContext context, engine.ConditionOperator o) => switch (o) {
-        engine.ConditionOperator.equals => L10n.of(context).opEquals,
-        engine.ConditionOperator.notEquals => L10n.of(context).opNotEquals,
-        engine.ConditionOperator.contains => L10n.of(context).opContains,
-        engine.ConditionOperator.isEmpty => L10n.of(context).opIsEmpty,
-        engine.ConditionOperator.isNotEmpty => L10n.of(context).opIsNotEmpty,
-        engine.ConditionOperator.greaterThan => L10n.of(context).opGreaterThan,
-        engine.ConditionOperator.lessThan => L10n.of(context).opLessThan,
-      };
-
-  String _calcLabel(BuildContext context, engine.CalculationFunction c) => switch (c) {
-        engine.CalculationFunction.sum => L10n.of(context).calcSum,
-        engine.CalculationFunction.average => L10n.of(context).calcAverage,
-        engine.CalculationFunction.product => L10n.of(context).calcProduct,
-        engine.CalculationFunction.min => L10n.of(context).calcMin,
-        engine.CalculationFunction.max => L10n.of(context).calcMax,
-      };
 
   /// A switch row, for the behaviour flags.
   Widget _flag(String label, bool value, ValueChanged<bool> onChanged) => SwitchListTile(
@@ -819,6 +757,8 @@ class _FieldInspectorState extends State<FieldInspector> {
       ),
     );
   }
+
+  List<RuleTarget> get _targets => RuleTarget.from(widget.allFields(), widget.field);
 
   /// Applies a property change, letting the host snapshot it for undo first.
   void _edit(String property, VoidCallback change) {

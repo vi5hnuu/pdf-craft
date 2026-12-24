@@ -311,25 +311,12 @@ class _FormEditorViewState extends State<FormEditorView>
 
   int get _totalFields => _pageFields.values.fold(0, (a, b) => a + b.length);
 
-  /// Adds a field of [type] near the page centre, cascaded so successive fields
-  /// don't stack exactly on top of one another, then selects it.
-  /// Resolves a field name typed in the inspector to that field's id.
-  ///
-  /// Falls back to the name itself when nothing matches, so a rule typed before its target
-  /// exists is preserved and reported as dangling rather than silently discarded.
-  String _idForName(String name) {
-    for (final pageFields in _pageFields.values) {
-      for (final field in pageFields) {
-        if (field.name == name) return field.id;
-      }
-    }
-    return name;
-  }
-
-  /// The display name for a stored reference, for showing in the inspector.
+  /// The display name for a stored reference: the PDF name, so a radio option shows its group.
   String _nameForId(engine.FormSchema schema, engine.FieldRef ref) {
     for (final field in schema.fields) {
-      if (field.id == ref.id) return field.name;
+      if (field.id == ref.id) {
+        return formFieldTypes[field.typeId].isGrouped ? field.group : field.name;
+      }
     }
     return ref.name ?? ref.id; // deleted target: show what it used to be
   }
@@ -1734,8 +1721,8 @@ class _FormEditorViewState extends State<FormEditorView>
         onRectRedraw?.call();
       },
       sizesOfOtherFields: _sizesOfFieldsOtherThan(f),
-      resolve: (name) => engine.FieldRef(_idForName(name), name),
       onBeforeEdit: (property) => _pushUndo(coalesceKey: '${f.id}:$property'),
+      allFields: () => _pageFields.values.expand((l) => l),
       // The sheet has to close before the new sibling can be dragged into place; the docked
       // panel stays open and simply follows the selection.
       onAddOption: (source) {

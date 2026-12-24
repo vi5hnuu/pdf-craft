@@ -1847,7 +1847,6 @@
   "opGreaterThan": "is greater than",
   "opLessThan": "is less than",
   "calcTitle": "Calculate from other fields",
-  "calcFieldsHint": "Field names, comma separated",
   "calcSum": "Sum",
   "calcAverage": "Average",
   "calcProduct": "Product",
@@ -2259,5 +2258,23 @@
   "fieldListOrderHint": "Drag to set the order a filler moves through the fields.",
   "@fieldListOrderHint": {},
   "fieldListSortByPosition": "Order by position on the page",
-  "@fieldListSortByPosition": {}
+  "@fieldListSortByPosition": {},
+  "conditionChecked": "Checked",
+  "@conditionChecked": {},
+  "conditionUnchecked": "Not checked",
+  "@conditionUnchecked": {},
+  "conditionAlways": "Always show",
+  "@conditionAlways": {},
+  "conditionTargetMissing": "\"{name}\" no longer exists",
+  "@conditionTargetMissing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "calcPickInputs": "Fields to calculate from",
+  "@calcPickInputs": {},
+  "calcNoInputs": "Add number fields to calculate from them",
+  "@calcNoInputs": {}
 }
