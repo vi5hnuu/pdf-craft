@@ -565,22 +565,20 @@ class _FormEditorViewState extends State<FormEditorView>
   void _onDetectedFields(List raw) {
     final suggested = ExistingFormImport.fromJson(
         raw.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList());
-    final taken = _pageFields.values.expand((l) => l).map((f) => f.name).toSet();
+    final accepted = {
+      for (final e in suggested.entries)
+        e.key: [
+          for (final f in e.value)
+            if (!(_pageFields[e.key] ?? const []).any((p) => p.rect.overlaps(f.rect))) f,
+        ],
+    };
+    _avoidNameClashes(accepted.values.expand((l) => l));
     var added = 0;
     _pushUndo();
     setState(() {
-      suggested.forEach((page, fields) {
-        final existing = _pageFields.putIfAbsent(page, () => []);
-        for (final f in fields) {
-          if (existing.any((e) => e.rect.overlaps(f.rect))) continue;
-          var name = f.name;
-          for (var n = 2; taken.contains(name); n++) {
-            name = '${f.name}_$n';
-          }
-          taken.add(name);
-          existing.add(f..name = name);
-          added++;
-        }
+      accepted.forEach((page, fields) {
+        _pageFields.putIfAbsent(page, () => []).addAll(fields);
+        added += fields.length;
       });
     });
     unawaited(_measureAllPagesQuietly());
@@ -590,6 +588,26 @@ class _FormEditorViewState extends State<FormEditorView>
     );
   }
 
+  /// Renames [incoming] fields whose name or group is already used by a placed field.
+  ///
+  /// A group is renamed once for all of its options, so a radio group arriving with the same
+  /// name as one already placed stays one group rather than merging into the other.
+  void _avoidNameClashes(Iterable<EditorField> incoming) {
+    final placed = _pageFields.values.expand((l) => l);
+    final taken = {
+      for (final f in placed) f.name,
+      for (final f in placed)
+        if (f.group.isNotEmpty) f.group,
+    };
+    final groups = <String, String>{};
+    for (final f in incoming) {
+      if (f.group.isNotEmpty) {
+        f.group = groups.putIfAbsent(f.group, () => ExistingFormImport.uniqueName(f.group, taken));
+      }
+      f.name = ExistingFormImport.uniqueName(f.name, taken);
+    }
+  }
+
   void _onExistingFields(List raw) {
     final imported = ExistingFormImport.fromJson(
         raw.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList());
@@ -597,6 +615,7 @@ class _FormEditorViewState extends State<FormEditorView>
       NotificationService.showSnackbar(text: L10n.current.formNoExistingFields, kind: SnackKind.info);
       return;
     }
+    _avoidNameClashes(imported.values.expand((l) => l));
     _pushUndo();
     setState(() {
       imported.forEach((page, fields) => _pageFields.putIfAbsent(page, () => []).addAll(fields));
