@@ -465,7 +465,6 @@
   "fileInfo": "फ़ाइल की जानकारी",
   "infoPath": "पाथ",
   "infoModified": "बदला गया",
-  "infoCreated": "बनाया गया",
   "copy": "कॉपी करें",
   "copiedToClipboard": "क्लिपबोर्ड पर कॉपी हो गया",
   "movedTo": "{path} में मूव हो गया",
@@ -1428,5 +1427,7 @@
   "inkBlack": "काली स्याही",
   "inkBlue": "नीली स्याही",
   "inkRed": "लाल स्याही",
-  "imageUnreadable": "यह इमेज पढ़ी नहीं जा सकी"
+  "imageUnreadable": "यह इमेज पढ़ी नहीं जा सकी",
+  "actionGo": "जाएँ",
+  "outlineLoadFailed": "इस दस्तावेज़ के बुकमार्क पढ़े नहीं जा सके"
 }

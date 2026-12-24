@@ -701,7 +701,6 @@
   "fileInfo": "File info",
   "infoPath": "Path",
   "infoModified": "Modified",
-  "infoCreated": "Created",
   "copy": "Copy",
   "copiedToClipboard": "Copied to clipboard",
   "movedTo": "Moved to {path}",
@@ -2506,5 +2505,9 @@
   "inkRed": "Red ink",
   "@inkRed": {},
   "imageUnreadable": "This image couldn't be read",
-  "@imageUnreadable": {}
+  "@imageUnreadable": {},
+  "actionGo": "Go",
+  "@actionGo": {},
+  "outlineLoadFailed": "Couldn't read this document's bookmarks",
+  "@outlineLoadFailed": {}
 }

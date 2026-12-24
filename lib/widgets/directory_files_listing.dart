@@ -564,9 +564,9 @@ class _DirectoryFilesListingState extends State<DirectoryFilesListing> {
               const SizedBox(height: 12),
               _infoRow(Icons.data_usage_outlined, l.sortSize, size),
               const SizedBox(height: 12),
+              // No "Created" row: Dart exposes no creation time, and the change time it showed
+              // instead moves whenever the file is renamed or moved.
               _infoRow(Icons.schedule_outlined, l.infoModified, fmt(stat.modified)),
-              const SizedBox(height: 12),
-              _infoRow(Icons.add_circle_outline, l.infoCreated, fmt(stat.changed)),
             ],
           ),
         ),

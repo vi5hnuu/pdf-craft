@@ -185,7 +185,8 @@ class _CropPdfViewState extends State<CropPdfView>
       final cropColor = theme.colorScheme.primary.withValues(alpha: 0.25);
       const handleColor = Colors.blue;
       const handleThickness = 3.0;
-      const handleHitArea = 32.0;
+      // 48dp, the touch-target minimum; at 32 the edges were easy to miss on a phone.
+      const handleHitArea = 48.0;
 
       return Center(
         child: SizedBox(
