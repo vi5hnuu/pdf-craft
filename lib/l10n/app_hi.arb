@@ -1353,5 +1353,12 @@
   "formCopyToAllPages": "सभी पेज पर कॉपी करें",
   "formCopiedToPages": "{count} पेज पर कॉपी किया",
   "formCopyToPagesFailed": "दूसरे पेज पढ़े नहीं जा सके",
-  "formPageLoadFailed": "यह पेज दिखाया नहीं जा सका"
+  "formPageLoadFailed": "यह पेज दिखाया नहीं जा सका",
+  "fieldPresetTitle": "आम फ़ॉर्मेट",
+  "presetPinCode": "पिन कोड",
+  "presetMobile": "मोबाइल",
+  "presetPan": "पैन",
+  "presetIfsc": "IFSC",
+  "presetAadhaar": "आधार",
+  "presetGstin": "GSTIN"
 }

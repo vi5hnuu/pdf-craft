@@ -2290,5 +2290,19 @@
   "formCopyToPagesFailed": "Couldn't read the other pages",
   "@formCopyToPagesFailed": {},
   "formPageLoadFailed": "This page couldn't be displayed",
-  "@formPageLoadFailed": {}
+  "@formPageLoadFailed": {},
+  "fieldPresetTitle": "Common formats",
+  "@fieldPresetTitle": {},
+  "presetPinCode": "PIN code",
+  "@presetPinCode": {},
+  "presetMobile": "Mobile",
+  "@presetMobile": {},
+  "presetPan": "PAN",
+  "@presetPan": {},
+  "presetIfsc": "IFSC",
+  "@presetIfsc": {},
+  "presetAadhaar": "Aadhaar",
+  "@presetAadhaar": {},
+  "presetGstin": "GSTIN",
+  "@presetGstin": {}
 }

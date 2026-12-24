@@ -528,6 +528,26 @@ class _FieldInspectorState extends State<FieldInspector> {
           ] else if (f.type.hasValue && !f.type.hasOptions)
             _field(_minLength, L10n.of(context).fieldMinLength,
                 (v) => f.minLength = v, keyboard: TextInputType.number),
+          if (f.type == FieldType.text || f.type == FieldType.phone) ...[
+            Text(L10n.of(context).fieldPresetTitle, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final preset in engine.ValidationPreset.values)
+                ChoiceChip(
+                  label: Text(_presetLabel(preset)),
+                  selected: engine.ValidationPreset.matching(f.validationPattern) == preset,
+                  onSelected: (on) => _edit('preset', () {
+                    f.validationPattern = on ? preset.pattern : '';
+                    _pattern.text = f.validationPattern;
+                    if (on) {
+                      f.maxLength = preset.maxLength;
+                      _maxLength.text = '${preset.maxLength}';
+                    }
+                  }),
+                ),
+            ]),
+            const SizedBox(height: 10),
+          ],
           if (f.type.hasValue && !f.type.hasOptions)
             _field(_pattern, L10n.of(context).fieldPattern,
                 (v) => setState(() => f.validationPattern = v),
@@ -757,6 +777,15 @@ class _FieldInspectorState extends State<FieldInspector> {
       ),
     );
   }
+
+  String _presetLabel(engine.ValidationPreset p) => switch (p) {
+        engine.ValidationPreset.pinCode => L10n.of(context).presetPinCode,
+        engine.ValidationPreset.mobile => L10n.of(context).presetMobile,
+        engine.ValidationPreset.pan => L10n.of(context).presetPan,
+        engine.ValidationPreset.ifsc => L10n.of(context).presetIfsc,
+        engine.ValidationPreset.aadhaar => L10n.of(context).presetAadhaar,
+        engine.ValidationPreset.gstin => L10n.of(context).presetGstin,
+      };
 
   List<RuleTarget> get _targets => RuleTarget.from(widget.allFields(), widget.field);
 
