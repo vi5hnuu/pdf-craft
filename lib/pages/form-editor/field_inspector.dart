@@ -174,9 +174,11 @@ class _FieldInspectorState extends State<FieldInspector> {
           ),
         ]),
         const SizedBox(height: 12),
-        _field(_name, L10n.of(context).fieldName, (v) => f.name = v),
+        _field(_name, L10n.of(context).fieldName, (v) => setState(() => f.name = v),
+            error: f.type.isGrouped ? null : _nameError(f.name)),
         if (f.type.groupable) ...[
-          _field(_group, L10n.of(context).radioGroup, (v) => f.group = v),
+          _field(_group, L10n.of(context).fieldGroupName, (v) => setState(() => f.group = v),
+              error: f.type.isGrouped ? _nameError(f.group) : null),
           // The widget's on-state: for a radio, one option's value becomes the field's
           // value; for a checkbox it is what the box exports when ticked. The API has always
           // read it for both — only the editor was withholding it, leaving every box
@@ -243,9 +245,18 @@ class _FieldInspectorState extends State<FieldInspector> {
             contentPadding: EdgeInsets.zero,
             title: Text(f.type == FieldType.radio ? L10n.of(context).selectedByDefault : L10n.of(context).checkedByDefault),
             value: f.checked,
-            onChanged: (v) => _edit('checked', () => f.checked = v),
+            onChanged: (v) => _edit('checked', () {
+              // A radio group has one value, so only one option can start selected.
+              if (v && f.type.isGrouped) {
+                for (final sibling in widget.groupSiblings(f.group)) {
+                  sibling.checked = false;
+                }
+              }
+              f.checked = v;
+            }),
           ),
         const SizedBox(height: 4),
+        if (f.type != FieldType.pushbutton) ...[
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(L10n.of(context).required),
@@ -258,6 +269,7 @@ class _FieldInspectorState extends State<FieldInspector> {
           value: f.readOnly,
           onChanged: (v) => _edit('readOnly', () => f.readOnly = v),
         ),
+        ],
         if (f.type == FieldType.listbox)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -301,7 +313,8 @@ class _FieldInspectorState extends State<FieldInspector> {
                   DropdownMenuItem(value: 'mm/dd/yyyy', child: Text('mm/dd/yyyy')),
                   DropdownMenuItem(value: 'yyyy-mm-dd', child: Text('yyyy-mm-dd')),
                 ],
-                onChanged: (v) => _edit('dateFormat', () => f.dateFormat = v ?? 'dd/mm/yyyy'),
+                onChanged: (v) => _edit(
+                    'dateFormat', () => f.dateFormat = v ?? EditorField.defaultDateFormat),
               ),
             ),
           // A caption drawn on the page, unlike the tooltip below it, which is /TU: hover help
@@ -389,13 +402,13 @@ class _FieldInspectorState extends State<FieldInspector> {
         // painter previewed styling the output could not carry.
         _section(theme, 'style', L10n.of(context).sectionStyle, [
           _colorRow(theme, L10n.of(context).fieldBorderColor, f.appearance.borderColor,
-              (v) => _edit('appearance', () => f.appearance = f.appearance.copyWith(borderColor: v))),
+              (v) => _edit('appearance', () => f.appearance = f.appearance.copyWith(borderColor: () => v))),
           _colorRow(theme, L10n.of(context).fieldBackgroundColor, f.appearance.backgroundColor,
-              (v) => _edit('appearance', () => f.appearance = f.appearance.copyWith(backgroundColor: v)),
+              (v) => _edit('appearance', () => f.appearance = f.appearance.copyWith(backgroundColor: () => v)),
               allowTransparent: true),
           if (f.type.hasValue)
             _colorRow(theme, L10n.of(context).fieldTextColor, f.appearance.textColor,
-                (v) => _edit('appearance', () => f.appearance = f.appearance.copyWith(textColor: v))),
+                (v) => _edit('appearance', () => f.appearance = f.appearance.copyWith(textColor: () => v))),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(
@@ -418,7 +431,7 @@ class _FieldInspectorState extends State<FieldInspector> {
             Expanded(
               child: _field(_borderWidth, L10n.of(context).fieldBorderWidth,
                   (v) => setState(() => f.appearance =
-                      f.appearance.copyWith(borderWidth: double.tryParse(v))),
+                      f.appearance.copyWith(borderWidth: () => double.tryParse(v))),
                   keyboard: TextInputType.number),
             ),
           ]),
@@ -522,7 +535,9 @@ class _FieldInspectorState extends State<FieldInspector> {
             _field(_minLength, L10n.of(context).fieldMinLength,
                 (v) => f.minLength = v, keyboard: TextInputType.number),
           if (f.type.hasValue && !f.type.hasOptions)
-            _field(_pattern, L10n.of(context).fieldPattern, (v) => f.validationPattern = v),
+            _field(_pattern, L10n.of(context).fieldPattern,
+                (v) => setState(() => f.validationPattern = v),
+                error: _patternError(f.validationPattern)),
           // Email and phone validate by type, which was invisible — the author could not tell
           // them apart from a plain Text field in the inspector.
           if (f.type == FieldType.email || f.type == FieldType.phone)
@@ -577,7 +592,7 @@ class _FieldInspectorState extends State<FieldInspector> {
         const SizedBox(height: 8),
         _field(_condValue, L10n.of(context).conditionValue, (v) => f.conditionValue = v),
 
-        if (f.type.hasValue) ...[
+        if (f.type.hasValue && !f.type.hasOptions) ...[
           const SizedBox(height: 8),
           Text(L10n.of(context).calcTitle, style: theme.textTheme.bodySmall),
           const SizedBox(height: 4),
@@ -734,8 +749,8 @@ class _FieldInspectorState extends State<FieldInspector> {
           if (allowTransparent)
             ChoiceChip(
               label: Text(L10n.of(context).colorTransparent),
-              selected: hex == '',
-              onSelected: (_) => onPicked(''),
+              selected: hex == engine.FieldAppearance.transparent,
+              onSelected: (_) => onPicked(engine.FieldAppearance.transparent),
             ),
           for (final swatch in swatches)
             GestureDetector(
@@ -767,8 +782,21 @@ class _FieldInspectorState extends State<FieldInspector> {
         engine.BorderStyleName.underline => L10n.of(context).borderUnderline,
       };
 
+  String? _nameError(String name) =>
+      engine.isValidPdfFieldName(name) ? null : L10n.of(context).fieldNameInvalid;
+
+  String? _patternError(String pattern) {
+    if (pattern.isEmpty) return null;
+    try {
+      RegExp(pattern);
+      return null;
+    } on FormatException {
+      return L10n.of(context).fieldPatternInvalid;
+    }
+  }
+
   Widget _field(TextEditingController c, String label, ValueChanged<String> onChanged,
-      {TextInputType? keyboard, String? hint}) {
+      {TextInputType? keyboard, String? hint, String? error}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: TextField(
@@ -780,6 +808,8 @@ class _FieldInspectorState extends State<FieldInspector> {
           labelText: label,
           helperText: hint,
           helperMaxLines: 2,
+          errorText: error,
+          errorMaxLines: 2,
           border: const OutlineInputBorder(),
         ),
         onChanged: (v) {

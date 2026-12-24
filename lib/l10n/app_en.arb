@@ -2231,5 +2231,29 @@
   "optionExportValueHint": "Value",
   "@optionExportValueHint": {
     "description": "Hint for the exported value beside a dropdown option"
-  }
+  },
+  "issueInvalidName": "\"{name}\" needs a name without dots",
+  "@issueInvalidName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "issueInvalidPattern": "\"{name}\" has a pattern that is not a valid regular expression",
+  "@issueInvalidPattern": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldGroupName": "Group",
+  "@fieldGroupName": {
+    "description": "Name of the group a checkbox or radio option belongs to"
+  },
+  "fieldNameInvalid": "Enter a name without dots (.)",
+  "@fieldNameInvalid": {},
+  "fieldPatternInvalid": "Not a valid regular expression",
+  "@fieldPatternInvalid": {}
 }

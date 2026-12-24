@@ -1639,6 +1639,8 @@ class _FormEditorViewState extends State<FormEditorView>
       final field = names[i.fieldId] ?? i.fieldId;
       return switch (i.problem) {
         engine.SchemaProblem.duplicateName => L10n.current.issueDuplicateName(i.target),
+        engine.SchemaProblem.invalidName => L10n.current.issueInvalidName(field),
+        engine.SchemaProblem.invalidPattern => L10n.current.issueInvalidPattern(field),
         engine.SchemaProblem.selfReference => L10n.current.issueSelfReference(field),
         engine.SchemaProblem.danglingCondition ||
         engine.SchemaProblem.danglingCalculation =>
@@ -1648,8 +1650,7 @@ class _FormEditorViewState extends State<FormEditorView>
 
     // The same problem on several fields reads as one problem to the author.
     final lines = issues.map(describe).toSet().toList();
-    final blocking =
-        issues.any((i) => i.problem == engine.SchemaProblem.duplicateName);
+    final blocking = issues.any((i) => i.problem.blocksCreate);
     if (!mounted) return false;
     final proceed = await showDialog<bool>(
       context: context,

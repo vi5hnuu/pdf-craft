@@ -74,7 +74,8 @@ void applyTypeChange(EditorField f, FieldType to, Size? pagePoints) {
   if (!to.hasOptions) f.options = const [];
   if (to != FieldType.listbox) f.multiSelect = false;
   if (to == FieldType.multiline) f.comb = false;
-  if (to != FieldType.date) f.dateFormat = '';
+  // Kept on other types (only date fields send it) so a round trip through text keeps it.
+  if (to == FieldType.date && f.dateFormat.isEmpty) f.dateFormat = EditorField.defaultDateFormat;
 
   if (!to.hasValue) {
     f.value = '';

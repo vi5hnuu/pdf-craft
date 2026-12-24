@@ -148,8 +148,8 @@ void main() {
     ]);
     final back = codec.decode(codec.encode(schema)).fields.single;
     expect(back.appearance.borderColor, '#C62828');
-    // Empty, not null: a transparent box is a choice, distinct from "use the default tint".
-    expect(back.appearance.backgroundColor, '');
+    // A legacy empty value reads back as transparent, distinct from "use the default tint".
+    expect(back.appearance.backgroundColor, FieldAppearance.transparent);
     expect(back.appearance.borderStyle, BorderStyleName.dashed);
     expect(back.appearance.rotation, 90);
     expect(back.behaviour.noExport, isTrue);

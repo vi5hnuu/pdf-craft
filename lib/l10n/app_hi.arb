@@ -1337,5 +1337,10 @@
   "protectConfirmPassword": "मालिक पासवर्ड की पुष्टि करें",
   "protectPasswordsMismatch": "पासवर्ड मेल नहीं खाते",
   "protectUserPasswordOptional": "खाली छोड़ें ताकि कोई भी फ़ाइल खोल सके; मालिक पासवर्ड फिर भी अनुमतियाँ सुरक्षित रखता है।",
-  "optionExportValueHint": "मान"
+  "optionExportValueHint": "मान",
+  "issueInvalidName": "\"{name}\" का नाम बिना बिंदु (.) के होना चाहिए",
+  "issueInvalidPattern": "\"{name}\" का पैटर्न सही रेगुलर एक्सप्रेशन नहीं है",
+  "fieldGroupName": "समूह",
+  "fieldNameInvalid": "बिना बिंदु (.) के नाम लिखें",
+  "fieldPatternInvalid": "सही रेगुलर एक्सप्रेशन नहीं है"
 }

@@ -37,9 +37,13 @@ class FieldAppearance {
   /// #RRGGBB, or null for the API's readable default.
   final String? borderColor;
 
-  /// #RRGGBB, or null for the default tint. Empty string means a transparent box, which a form
-  /// printed over existing ruled lines needs.
+  /// #RRGGBB, null for the default tint, or [transparent] for no fill, which a form printed
+  /// over existing ruled lines needs.
   final String? backgroundColor;
+
+  /// The wire value the API reads as "no fill". Older drafts stored an empty string, which the
+  /// API treated as unset and filled grey.
+  static const transparent = 'none';
 
   final String? textColor;
 
@@ -71,20 +75,22 @@ class FieldAppearance {
       fontFamily == FieldFontFamily.helvetica &&
       rotation == 0;
 
+  /// Colours and border width are passed as thunks so they can be reset to null ("Default"):
+  /// with plain nullable parameters, null meant "keep", and the default could never come back.
   FieldAppearance copyWith({
-    String? borderColor,
-    String? backgroundColor,
-    String? textColor,
-    double? borderWidth,
+    String? Function()? borderColor,
+    String? Function()? backgroundColor,
+    String? Function()? textColor,
+    double? Function()? borderWidth,
     BorderStyleName? borderStyle,
     FieldFontFamily? fontFamily,
     int? rotation,
   }) =>
       FieldAppearance(
-        borderColor: borderColor ?? this.borderColor,
-        backgroundColor: backgroundColor ?? this.backgroundColor,
-        textColor: textColor ?? this.textColor,
-        borderWidth: borderWidth ?? this.borderWidth,
+        borderColor: borderColor == null ? this.borderColor : borderColor(),
+        backgroundColor: backgroundColor == null ? this.backgroundColor : backgroundColor(),
+        textColor: textColor == null ? this.textColor : textColor(),
+        borderWidth: borderWidth == null ? this.borderWidth : borderWidth(),
         borderStyle: borderStyle ?? this.borderStyle,
         fontFamily: fontFamily ?? this.fontFamily,
         rotation: rotation ?? this.rotation,
@@ -102,7 +108,10 @@ class FieldAppearance {
 
   static FieldAppearance fromJson(Map<String, Object?> json) => FieldAppearance(
         borderColor: json['border_color'] as String?,
-        backgroundColor: json['background_color'] as String?,
+        backgroundColor: switch (json['background_color'] as String?) {
+          '' => transparent,
+          final v => v,
+        },
         textColor: json['text_color'] as String?,
         borderWidth: (json['border_width'] as num?)?.toDouble(),
         borderStyle: BorderStyleName.fromWire(json['border_style'] as String?),
